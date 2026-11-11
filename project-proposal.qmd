@@ -1,0 +1,63 @@
+---
+title: "Project Proposal: Early School Leaving Across EU Regions"
+subtitle: "PPOL 6803 · Data Science for Public Policy"
+author: "Grayson Chen, Ana Nenadic, Jonas Noel Wenner"
+date: today
+format:
+  pdf:
+    geometry: margin=1in
+    fontsize: 11pt
+    mainfont: "Arial"
+    sansfont: "Arial"
+    monofont: "Menlo"
+    linestretch: 1.3
+    colorlinks: true
+    include-in-header:
+      text: |
+        \usepackage{xcolor}
+        \definecolor{accent}{HTML}{C27C8E}
+        \addtokomafont{disposition}{\color{accent}}
+---
+
+**Team:** Grayson Chen, Ana Nenadic, Jonas Noel Wenner
+## Motivating Question
+
+In 2021, the Council of the EU set a target: by 2030, fewer than 9% of 18 to 24 year olds should be early school leavers, meaning people whose highest level of education is middle school or less AND who are not in any education or training (Council of the European Union, 2021). The EU-wide rate was 9.1% in 2025 (Eurostat, 2026a), but that single number hides large differences between regions, even inside the same country. Instead of asking what causes early school leaving, we ask what kinds of regions struggle with it: can EU regions be grouped into distinct profiles based on early school leaving & related youth & economic conditions, where are these groups on the map, & which regions are likely to still be above 9% in 2030? The EU spends much of its regional funding at the regional (NUTS 2) level, so knowing which regions face similar problems, even across national borders, can help target that funding & show which regions could learn from each other.
+
+## Data & Approach
+
+All data come from Eurostat, which we pull through its API with the `eurostat` R package (Lahti et al., 2017): early leavers by NUTS 2 region (edat_lfse_16), unemployment rates for all ages & for ages 15 to 24 (lfst_r_lfu3rt), GDP per person in purchasing power standards (nama_10r_2gdp), the share of young people not in employment, education or training (edat_lfse_22), & Eurostat's GISCO boundary files for maps. We will combine these into one region-year data set of EU NUTS 2 regions. Clustering is the core of the project. We will describe each region with a profile of six indicators (early leaving rate, its change over the past five years, NEET rate, youth unemployment, total unemployment & GDP per person), standardize them, & group regions with k-means & hierarchical clustering. We will choose the number of groups with silhouette scores & the elbow method, check that the groups are stable by re-running the clustering on bootstrap samples, & describe each group by its average profile (for example, "high early leaving, low income, improving"). We will then map the groups to see whether they follow national borders or cut across them, & re-run the clustering for earlier years to see whether regions move between groups over time, which shows whether the gap between regions is narrowing. Next, we will use supervised learning for prediction, not explanation: regularized regression & random forests trained on past years will predict each region's early leaving rate a few years ahead, & we will judge them only by how accurately they predict held-out years. We will use the best model to flag which regions are on track to miss the 9% target in 2030 & which groups they belong to. The same models will fill in missing values for small regions (imputation), & we will compare the clusters with & without imputed values. This covers five of the six tool sets in the assignment: web APIs, geospatial analysis, data imputation, supervised learning & unsupervised learning.
+
+## Technical Hurdles
+
+We expect three. First, Eurostat has changed the NUTS region map several times (2013, 2016, 2021 & 2024 versions), so some regions split, merge or change codes. We will use Eurostat's NUTS correspondence tables to build one consistent set of regions, & may have to combine or drop a few. Second, clustering results depend on our choices: which indicators we include, how we scale them & how many groups we pick. Small regions with noisy survey estimates could also end up in a group of their own. We will test how much the groups change when we vary these choices & report it. Third, our data follow the same regions over many years, so ordinary cross-validation would let the model learn from a region's future to predict its past. We will split by time instead, training on earlier years & testing on later ones, even though the 2021 survey redesign shortens the usable series. We are building on De Witte et al. (2013), who compared early school leaving across EU countries using labour market & institutional variables, & on Eurostat's regional analysis in its Regional Yearbook (Eurostat, 2025). Our contribution is to move from countries to regions & from explaining early school leaving to grouping regions & predicting which ones will miss the target.
+
+{{< pagebreak >}}
+
+# References
+
+```{=latex}
+\begingroup
+\setlength{\parindent}{0pt}
+\everypar{\hangindent=0.5in \hangafter=1}
+```
+
+Council of the European Union. (2021). Council resolution on a strategic framework for European cooperation in education and training towards the European Education Area and beyond (2021–2030). *Official Journal of the European Union*, C 66, 1–21. <https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32021G0226(01)>
+
+De Witte, K., Nicaise, I., Lavrijsen, J., Van Landeghem, G., Lamote, C., & Van Damme, J. (2013). The impact of institutional context, education and labour market policies on early school leaving: A comparative analysis of EU countries. *European Journal of Education*, *48*(3), 331–345. <https://doi.org/10.1111/ejed.12034>
+
+Eurostat. (2025). *Eurostat regional yearbook: 2025 edition*. Publications Office of the European Union. <https://ec.europa.eu/eurostat/statistics-explained/index.php/Eurostat_regional_yearbook>
+
+Eurostat. (2026a). *Early leavers from education and training by NUTS 2 region* (edat_lfse_16) [Data set]. Retrieved November 10, 2026, from <https://doi.org/10.2908/edat_lfse_16>
+
+Eurostat. (2026b). *Gross domestic product (GDP) at current market prices by NUTS 2 region* (nama_10r_2gdp) [Data set]. Retrieved November 10, 2026, from <https://doi.org/10.2908/nama_10r_2gdp>
+
+Eurostat. (2026c). *Unemployment rates by educational attainment level and NUTS 2 region* (lfst_r_lfu3rt) [Data set]. Retrieved November 10, 2026, from <https://doi.org/10.2908/lfst_r_lfu3rt>
+
+Eurostat. (2026d). *Young people neither in employment nor in education and training by sex and NUTS 2 regions (NEET rates)* (edat_lfse_22) [Data set]. Retrieved November 10, 2026, from <https://doi.org/10.2908/edat_lfse_22>
+
+Lahti, L., Huovari, J., Kainu, M., & Biecek, P. (2017). Retrieval and analysis of Eurostat open data with the eurostat package. *The R Journal*, *9*(1), 385–392. <https://doi.org/10.32614/RJ-2017-019>
+
+```{=latex}
+\endgroup
+```
