@@ -1,0 +1,111 @@
+---
+title: "Final Data Project"
+authors: "Ana, Greyson, Jonas"
+format:
+  html:
+    embed-resources: true
+editor: source
+execute: 
+  warning: false
+  message: false
+---
+
+## Setup 
+```{r}
+
+library(tidyverse)
+library(eurostat)
+
+```
+
+**ESS Data**
+```{r}
+
+# Reading in the ESS data
+ess <- read_csv("data/ESS_subset_data.csv")
+
+# Taking a glimpse into created dataset from ESS
+glimpse(ess)
+
+# Filtering for needed age range
+ess_young <- ess |>
+  filter(agea >= 18, agea <= 24)
+
+nrow(ess_young)
+
+# Checking for missing data in dataset
+sum(is.na(ess_young$inwyys))
+
+# Identifying where the missing data lies within the dataset
+ess_young |>
+  count(essround, 
+        missing_year = is.na(inwyys))
+  
+  
+# Assigning each survey round to a specific year
+ess_young <- ess_young |>
+  mutate(
+    round_year = case_when(
+      essround == 5  ~ 2010,
+      essround == 6  ~ 2012,
+      essround == 7  ~ 2014,
+      essround == 8  ~ 2016,
+      essround == 9  ~ 2018,
+      essround == 10 ~ 2021,
+      essround == 11 ~ 2023
+    ),
+    year = if_else(is.na(inwyys) | inwyys == 9999, round_year, inwyys)
+  )
+  
+# cross-check
+sum(is.na(ess_young$year))
+
+```
+
+**Eurostat Data**
+```{r}
+
+# Loading the Eurostat data
+unemp <- get_eurostat("lfst_r_lfu3rt", time_format = "num")
+
+# Taking a glimpse into created dataset from Eurostat
+glimpse(unemp)
+
+# Keeping one number per country and year + country level, both genders, ages 15-24, and all education levels
+unemp_new <- unemp |>
+  filter(
+    nchar(geo) == 2,
+    sex == "T",
+    age == "Y15-24",
+    isced11 == "TOTAL"
+  ) |>
+  mutate(
+    geo = if_else(geo == "EL", "GR", geo),
+    geo = if_else(geo == "UK", "GB" , geo)
+  ) |>
+  select(cntry = geo, year = TIME_PERIOD, youth_unemp = values)
+
+
+```
+
+**Merging the two datasets**
+```{r}
+
+# Merging
+data_joined <- ess_young |>
+  left_join(unemp_new, by = c("cntry", "year"))
+
+# Checking the newly merged dataset
+nrow(data_joined)
+
+nrow(ess_young)
+
+sum(is.na(data_joined$youth_unemp))
+
+# Checking which countries have missing data
+data_joined |>
+  filter(is.na(youth_unemp)) |>
+  count(cntry, year)
+```
+
+
