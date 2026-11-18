@@ -1,6 +1,6 @@
 ---
 title: "Final Data Project"
-authors: "Ana, Greyson, Jonas"
+authors: "Ana, Grayson, Jonas"
 format:
   html:
     embed-resources: true
@@ -10,7 +10,8 @@ execute:
   message: false
 ---
 
-## Setup 
+## Setup
+
 ```{r}
 
 library(tidyverse)
@@ -19,6 +20,7 @@ library(eurostat)
 ```
 
 **ESS Data**
+
 ```{r}
 
 # Reading in the ESS data
@@ -60,9 +62,11 @@ ess_young <- ess_young |>
 # cross-check
 sum(is.na(ess_young$year))
 
+
 ```
 
 **Eurostat Data**
+
 ```{r}
 
 # Loading the Eurostat data
@@ -89,6 +93,7 @@ unemp_new <- unemp |>
 ```
 
 **Merging the two datasets**
+
 ```{r}
 
 # Merging
@@ -108,4 +113,67 @@ data_joined |>
   count(cntry, year)
 ```
 
+**Data insights of the merged dataset**
 
+```{r}
+# Respondents by country and year
+data_joined |>
+  count(cntry) |>
+  ggplot(aes(x = reorder(cntry, n), y = n)) +
+  geom_col() +
+  coord_flip() +
+  labs(
+    title = "Number of respondents by country",
+    x = "Country",
+    y = "Respondents"
+  )
+```
+
+```{r}
+# Respondents by interview year
+data_joined |>
+  count(year, name = "respondents") |>
+  ggplot(aes(x = factor(year), y = respondents)) +
+  geom_col() +
+  labs(
+    title = "Number of respondents by year",
+    x = "Year",
+    y = "Respondents"
+  )
+```
+
+```{r}
+#Top 10 countries that have least years of data collected
+data_joined |>
+  group_by(cntry) |>
+  summarise(years = n_distinct(year, na.rm = TRUE)) |>
+  arrange(years) |>
+  print(n = 10)
+
+#Data availability by country and year
+data_joined |>
+  filter(!is.na(cntry), !is.na(year)) |>
+  distinct(cntry, year) |>
+  ggplot(aes(x = year, y = cntry)) +
+  geom_point(size = 3, color = "steelblue") +
+  scale_x_continuous(breaks = scales::breaks_width(1)) +
+  labs(
+    title = "Data availability by country and year",
+    x = "Year",
+    y = "Country"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+# Age distribution
+data_joined |>
+  filter(!is.na(agea)) |>
+  ggplot(aes(x = agea)) +
+  geom_histogram(binwidth = 0.5, boundary = 0.2) +
+  labs(
+    title = "Age distribution of respondents",
+    x = "Age",
+    y = "Respondents"
+  )
+```
