@@ -100,6 +100,13 @@ unemp_new <- unemp |>
 data_joined <- ess_young |>
   left_join(unemp_new, by = c("cntry", "year"))
 
+# Keeping only EU-27 countries (Eurostat uses EL for Greece, ESS uses GR)
+eu27 <- eu_countries$code
+eu27[eu27 == "EL"] <- "GR"
+
+data_joined <- data_joined |>
+  filter(cntry %in% eu27)
+
 # Checking the newly merged dataset
 nrow(data_joined)
 
@@ -111,6 +118,7 @@ sum(is.na(data_joined$youth_unemp))
 data_joined |>
   filter(is.na(youth_unemp)) |>
   count(cntry, year)
+
 ```
 
 **Data insights of the merged dataset**
