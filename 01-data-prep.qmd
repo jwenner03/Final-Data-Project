@@ -1,0 +1,319 @@
+---
+title: "Data Preparation"
+author: "Ana, Grayson, Jonas"
+format:
+  html:
+    embed-resources: true
+    toc: true
+editor: source
+execute:
+  warning: false
+  message: false
+---
+
+Reads in and processes most of the data required for the rest of the project. Filters to 18 to 24 year olds living in an EU member state; joins on the relevant country and year youth unemployment rate; generates the early leaver variable; writes out to a single file. The maps page and all of the models use this file as input.
+
+## Setup
+
+```{r}
+#| label: setup
+
+library(tidyverse)
+library(eurostat)
+```
+
+## Survey Data
+
+Data from the European Social Survey. The ESS fieldwork is conducted every two years in a range of European countries. We have responses from rounds 5-11, that is, 2010-2023. There will be one observation per individual. The data set should not go on GitHub (ESS recommends against reposting its data), hence the need for a file called `data/ESS_subset_data.csv`.
+
+```{r}
+#| label: reading-survey
+
+# Reading in ESS data
+ess <- read_csv("data/ESS_subset_data.csv")
+
+# Counting rows & columns
+dim(ess)
+```
+
+An individual aged 18-24 who has completed no more than lower secondary education (that is, up to about 15) and is not currently studying or undergoing further training counts as an 'early leaver' for EU purposes. Hence restrict to 18 to 24 year olds. And to EU member states, since it is they who have set themselves the goal of less than 9% of young people being early leavers by 2030. Data are available for 24 out of 27 EU member states, all except Luxembourg, Malta and Romania.
+
+```{r}
+#| label: filtering-young-eu
+
+# Saving EU-27 country codes (Eurostat uses EL for Greece, ESS uses GR)
+eu27 <- eu_countries$code
+eu27[eu27 == "EL"] <- "GR"
+
+# Keeping ages 18 to 24 & EU countries
+ess_young <- ess |>
+  filter(agea >= 18, agea <= 24) |>
+  filter(cntry %in% eu27)
+
+# Counting young people & countries left
+nrow(ess_young)
+n_distinct(ess_young$cntry)
+```
+
+Want the year each individual was interviewed, in order to match on the appropriate youth unemployment rate. This is not supplied for any of the individuals in rounds 10 and 11, nor for a small number in other rounds. Assign them a fixed year for the relevant round (2021 and 2023 respectively); all other individuals are assigned the year they were actually interviewed.
+
+```{r}
+#| label: assigning-years
+
+# Identifying where interview year is missing
+ess_young |>
+  count(essround, missing_year = is.na(inwyys))
+
+# Assigning each survey round to a specific year
+ess_young <- ess_young |>
+  mutate(
+    round_year = case_when(
+      essround == 5  ~ 2010,
+      essround == 6  ~ 2012,
+      essround == 7  ~ 2014,
+      essround == 8  ~ 2016,
+      essround == 9  ~ 2018,
+      essround == 10 ~ 2021,
+      essround == 11 ~ 2023
+    ),
+    year = if_else(is.na(inwyys) | inwyys == 9999, round_year, inwyys)
+  )
+
+# Checking that every person has a year
+sum(is.na(ess_young$year))
+```
+
+## Eurostat Data
+
+Eurostat is the statistical office of the EU. Download youth unemployment rates, that is, aged 15 to 24, for all countries and years.
+
+```{r}
+#| label: loading-unemployment
+#| output: false
+
+# Loading Eurostat table of unemployment rates
+unemp <- get_eurostat("lfst_r_lfu3rt", time_format = "num")
+
+# Keeping one number per country & year:
+# country level, both genders, ages 15-24, all education levels
+unemp_new <- unemp |>
+  filter(
+    nchar(geo) == 2,
+    sex == "T",
+    age == "Y15-24",
+    isced11 == "TOTAL"
+  ) |>
+  mutate(
+    geo = if_else(geo == "EL", "GR", geo),
+    geo = if_else(geo == "UK", "GB", geo)
+  ) |>
+  select(cntry = geo, year = TIME_PERIOD, youth_unemp = values)
+```
+
+## Merging the two datasets
+
+Join the relevant country, year unemployment rate to all observations.
+
+```{r}
+#| label: merging
+
+# Merging
+data_joined <- ess_young |>
+  left_join(unemp_new, by = c("cntry", "year"))
+
+# Checking that merge added no rows & left no blanks
+nrow(data_joined) == nrow(ess_young)
+sum(is.na(data_joined$youth_unemp))
+```
+
+## Early Leaver Column
+
+Generate a variable to act as the response variable for all the models: 1 if an early leaver, 0 otherwise, NA if unknown. Almost identical to the definition used for official statistics; the main difference is that we know whether the person has been studying in the past 7 days, whereas the official statistic is over the previous 4 weeks.
+
+```{r}
+#| label: creating-early-leaver
+
+# Recoding ESS missing codes in education to NA
+# and creating the early leaver variable
+# Early leaver (Eurostat definition): aged 18-24, at most lower secondary
+# education (eisced 1-2), not in education (edctn == 0)
+data_joined <- data_joined |>
+  mutate(
+    eisced = if_else(eisced %in% c(0, 55, 77, 88, 99), NA, eisced),
+    early_leaver = if_else(is.na(eisced), NA,
+                           if_else(eisced %in% c(1, 2) & edctn == 0, 1, 0))
+  )
+
+# Checking the share of early leavers by round
+data_joined |>
+  count(essround, early_leaver) |>
+  print(n = Inf)
+```
+
+## No-answer Codes
+
+A number of possible responses to questions, such as refusal, don't know and no answer, are coded with numbers. R would interpret these as legitimate responses, so replace them all with NAs, according to the relevant codes listed in the ESS documentation.
+
+With one exception: don't know the maximum educational qualification attained by each parent. There are quite a lot of these (1,518 and 801), so create 2 binary variables flagging these responses, then replace the code with NA as above.
+
+Code 66 = not applicable, is used for the occupations of parents, generally where the parent was not in work, was deceased or was absent when the individual was 14. All this can be inferred from variables asking about each parent's employment status at that time.
+
+```{r}
+#| label: flagging-dont-know
+
+# Flagging "don't know" (code 88) about parent's education,
+# before code 88 becomes NA in next chunk
+data_joined <- data_joined |>
+  mutate(
+    father_edu_dont_know = if_else(eiscedf == 88, 1, 0, missing = 0),
+    mother_edu_dont_know = if_else(eiscedm == 88, 1, 0, missing = 0)
+  )
+
+# Counting flagged people
+data_joined |>
+  count(father_edu_dont_know, mother_edu_dont_know)
+```
+
+```{r}
+#| label: recoding-no-answer-codes
+
+# Turning no-answer codes into NA (codes from ESS codebook)
+data_clean <- data_joined |>
+  mutate(
+    # Recoding 7 = refused, 8 = don't know, 9 = no answer
+    across(
+      c(blgetmg, brncntr, ctzcntr, facntr, mocntr, health, domicil,
+        hincfel, emprf14, emprm14),
+      \(x) if_else(x %in% c(7, 8, 9), NA, x)
+    ),
+    # Recoding 9 = no answer or not available
+    across(c(gndr, mode), \(x) if_else(x == 9, NA, x)),
+    # Recoding 77 = refused, 88 = don't know, 99 = no answer
+    across(
+      c(hhmmb, eduyrs, hinctnta),
+      \(x) if_else(x %in% c(77, 88, 99), NA, x)
+    ),
+    # Recoding same codes plus 0 = level not classified, 55 = other
+    across(
+      c(eiscedf, eiscedm),
+      \(x) if_else(x %in% c(0, 55, 77, 88, 99), NA, x)
+    ),
+    # Recoding same codes plus 66 = not applicable (question not asked)
+    across(
+      c(mnactic, occf14b, occm14b),
+      \(x) if_else(x %in% c(66, 77, 88, 99), NA, x)
+    )
+  )
+```
+
+## Category Labels
+
+Various variables, for example on occupation of each parent, consist of a range of codes denoting types of job. Clearly these should be regarded as factors; convert the codes to text labels so the legends on graphics are sensible, and so that the modelling functions interpret them as factors.
+
+```{r}
+#| label: labelling-categories
+
+# Saving labels from ESS codebook (shortened)
+edu_labels <- c(
+  "Less than lower secondary",
+  "Lower secondary",
+  "Lower tier upper secondary",
+  "Upper tier upper secondary",
+  "Advanced vocational",
+  "Bachelor level",
+  "Master level or above"
+)
+
+work_labels <- c("Employee", "Self-employed", "Not working",
+                 "Dead or absent")
+
+job_labels <- c(
+  "Professional and technical",
+  "Higher administrator",
+  "Clerical",
+  "Sales",
+  "Service",
+  "Skilled worker",
+  "Semi-skilled worker",
+  "Unskilled worker",
+  "Farm worker"
+)
+
+home_labels <- c("Big city", "Suburbs of big city", "Town or small city",
+                 "Country village", "Farm or countryside home")
+
+# Turning number codes into labelled categories
+data_clean <- data_clean |>
+  mutate(
+    gndr = factor(gndr, levels = 1:2, labels = c("Male", "Female")),
+    across(
+      c(brncntr, ctzcntr, facntr, mocntr, blgetmg),
+      \(x) factor(x, levels = 1:2, labels = c("Yes", "No"))
+    ),
+    across(
+      c(eiscedf, eiscedm),
+      \(x) factor(x, levels = 1:7, labels = edu_labels)
+    ),
+    across(
+      c(emprf14, emprm14),
+      \(x) factor(x, levels = 1:4, labels = work_labels)
+    ),
+    across(
+      c(occf14b, occm14b),
+      \(x) factor(x, levels = 1:9, labels = job_labels)
+    ),
+    domicil = factor(domicil, levels = 1:5, labels = home_labels)
+  )
+```
+
+## Observations without outcome
+
+There are 138 individuals for whom we don't know the answer to the key question. Remove all these observations, so all subsequent analyses refer to the same set of 22,222 individuals.
+
+```{r}
+#| label: keeping-known-outcome
+
+# Counting people with no outcome
+sum(is.na(data_clean$early_leaver))
+
+# Keeping people with known outcome
+data_clean <- data_clean |>
+  filter(!is.na(early_leaver))
+
+nrow(data_clean)
+```
+
+## Saving Clean Data
+
+So write to a file in `data` (not to go on GitHub). This will be input to the analyses on the Maps and Models pages.
+
+```{r}
+#| label: saving-clean-data
+
+# Saving clean data for maps page & models page
+write_rds(data_clean, "data/ess_clean.rds")
+
+# Confirming file exists
+file.exists("data/ess_clean.rds")
+```
+
+## Checks
+
+Some simple summaries of the data set by round (number of observations and number of early leavers) and the number of NAs in each variable.
+
+```{r}
+#| label: checking-clean-data
+
+# Counting people & early leavers by round
+data_clean |>
+  group_by(essround) |>
+  summarize(people = n(), early_leavers = sum(early_leaver))
+
+# Listing columns that still have blanks (NA), biggest first
+data_clean |>
+  summarize(across(everything(), \(x) sum(is.na(x)))) |>
+  pivot_longer(everything(), names_to = "column", values_to = "blanks") |>
+  filter(blanks > 0) |>
+  arrange(desc(blanks)) |>
+  print(n = Inf)
+```
