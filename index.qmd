@@ -1,0 +1,74 @@
+---
+title: "Predicting Early School Leaving In The EU"
+author: "Ana, Grayson, Jonas"
+format:
+  html:
+    embed-resources: true
+    toc: true
+editor: source
+execute:
+  warning: false
+  message: false
+---
+
+## Introduction And Research Question
+
+*Grayson: text goes here.*
+
+## Data
+
+**Source.** ESS rounds 5-11, 2010-2023, all respondents aged 18-24 in the EU Member States. This gives 22,222 respondents from 24 countries; data for Luxembourg, Malta and Romania is not available.
+
+**Outcome.** 18-24 year old, with no more than lower secondary qualifications, and not currently studying. The ESS question asks about studies in the past 7 days; the standard definition of "early leaver" refers to the past 4 weeks.
+
+**Predictors.** A range of characteristics of the individual, their parents and their country of residence, all measured prior to (or independent of) the individual's education. These are: parents' educational attainment; mother's and father's employment status and occupation at age 14; sex; born in country of residence (self and both parents); and youth unemployment rate, by country and year, from Eurostat. Variables directly relating to level of study and current activity have thus been excluded.
+
+**Training and test samples.** All observations from rounds 5-10 (n = 19,454) form the training set, and all from round 11 (n = 2,768) are used for testing. Descriptive figures and tables all refer to the training set, that is, rounds 5-10.
+
+**Caveats.** "Refuse to answer" and "don't know" responses have been classed as missing values. There is no information on parents' qualifications for the seven countries where round 10 was self-completed (online or on paper). The number of observations for some countries is very low (for example 104 for Latvia over rounds 5-10), so estimated percentages should be interpreted with care. None of these results would imply a causal relationship.
+
+Full steps are on the Data Preparation page (`01-data-prep.qmd`).
+
+## Descriptive Results And Maps
+
+**Weights.** Applying standard weights, 10.9% can be classed as early leavers, compared to 9.2% unweighted. All subsequent calculations use the weights.
+
+**Over time.** The proportion decreases between 2010 (13.1%) and 2014 (9.4%) and remains between 9-11% in later years. At no point does the overall rate reach the 9% benchmark.
+
+![](figures/chart-round.png)
+
+**Between countries.** It ranges widely, from a low of 3.0% in Slovenia to a high of 17.5% in Spain, with 13 out of 24 exceeding 9%.
+
+![](figures/chart-country.png)
+
+**According to father's education.** Ranges from 29% if the father has the lowest level of education, to 3% if he has a Master's or higher. It is as high as 18% for those who didn't know their father's level of education, so it seemed worthwhile recording this category.
+
+![](figures/chart-father.png)
+
+**By sex.** Higher for males, 13% compared to 9% for females.
+
+![](figures/chart-gender.png)
+
+**Comparison with map based on Eurostat data.** Close correspondence overall (r=0.78). Similar pattern of high values, particularly in Spain, Portugal and Italy. Largest differences, all about 6 percentage points higher using the ESS, are for Latvia, Austria and Belgium.
+
+![](figures/map-survey-official.png)
+
+**Youth unemployment.** Very weak relationship between this and the proportion of early leavers between countries (r=0.15).
+
+Code for all charts and maps is on the Charts & Maps page (`02-maps.qmd`).
+
+## Methods
+
+*Jonas: text goes here.*
+
+## Results
+
+*Jonas: model comparison, test round, variable importance. Ana: error map.*
+
+## Discussion And Limitations
+
+*Grayson: text goes here.*
+
+## References
+
+*Grayson: references go here.*
