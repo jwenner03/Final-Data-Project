@@ -1,0 +1,334 @@
+---
+title: "Models"
+author: "Ana, Grayson, Jonas"
+format:
+  html:
+    embed-resources: true
+    toc: true
+editor: source
+execute:
+  warning: false
+  message: false
+---
+
+## Setup
+
+```{r}
+#| label: setup
+
+# Loading the required packages
+library(tidymodels)
+library(tidyverse)
+library(kknn)
+
+# Reading in clean data made by data preparation page earlier
+data_clean <- read_rds("data/ess_clean.rds")
+
+```
+
+## Model Data
+
+```{r}
+#| label: preparing-model-data
+
+# Keeping outcome, predictors, round (splitting) and weight
+model_data <- data_clean |>
+  select(
+    early_leaver,
+    eiscedf, eiscedm, father_edu_dont_know, mother_edu_dont_know, 
+    emprf14, emprm14, occf14b, occm14b,gndr, brncntr, facntr, mocntr,
+    youth_unemp, essround, anweight
+  ) |>
+  mutate(
+    # Making the outcome a factor (1 = event [early leaver])
+    early_leaver = factor(early_leaver, levels = c(1, 0)),
+    # Marking survey weights as case weights
+    anweight = importance_weights(anweight)
+  )
+  
+glimpse(model_data)
+
+```
+
+## Training & Test Data
+
+```{r}
+#| label: splitting-by-round
+
+# Training data (= rounds 5 to 10 (2010 - 2021))
+data_train <- model_data |>
+  filter(essround <= 10)
+  
+
+# Testing data ( = round 11 (2023))
+data_test <- model_data |>
+  filter(essround == 11)
+  
+# Checking size and share of early leavers
+nrow(data_train)
+
+nrow(data_test)
+
+data_train |>
+  count(early_leaver)
+
+data_test |>
+  count(early_leaver)
+
+```
+
+## Time-based Cross-validation
+
+```{r}
+#| label: making-time-folds
+
+# Making one split: train on rounds up to last_round, validatingon the following round
+make_round_split <- function(last_round) {
+  make_splits(
+    list(
+      analysis = which(data_train$essround <= last_round),
+      assessment = which(data_train$essround == last_round + 1)
+    ),
+    data = data_train
+  )
+}
+
+# Building three expanding-window folds (5-7 -> 8, 5-8 -> 9, 5-9 -> 10)
+time_folds <- manual_rset(
+  splits = list(make_round_split(7), make_round_split(8), make_round_split(9)),
+  ids = c("Validate round 8", "Validate round 9", "Validate round 10")
+)
+
+time_folds
+
+```
+
+## Recipe
+
+```{r}
+#| label: building-recipe
+
+# Preparing predictors for all models by creating a recipe
+ess_recipe <- recipe(early_leaver ~ ., data = data_train) |>
+  # Keeping survey round as a label only and not as a predictor
+  update_role(essround, new_role = "id") |>
+  # Turning NA in categories into "unknown" level
+  step_unknown(all_nominal_predictors()) |>
+  # Filling missing numbers with the median
+  step_impute_median(all_numeric_predictors()) |>
+  # Turning categories into 0/1 dummies
+  step_dummy(all_nominal_predictors()) |>
+  # Dropping columns that have the same value for every observation
+  step_zv(all_predictors()) |>
+  # Transforming all predictors to the same scale (required for KNN and elastic net)
+  step_normalize(all_numeric_predictors())
+
+# Checking the data
+ess_recipe |>
+  prep() |>
+  bake(new_data = NULL) |>
+  glimpse()
+
+```
+
+## Model Creation and Workflows
+
+### Elastic Net (logistic)
+
+```{r}
+#| label: model-elastic-net
+
+# Logistic regression with elastic net, including tune penalty and lasso-ridge mix
+enet_model <- logistic_reg(penalty = tune(), mixture = tune()) |>
+  set_engine("glmnet") |>
+  set_mode("classification")
+
+enet_wf <- workflow() |>
+  add_case_weights(anweight) |>
+  add_recipe(ess_recipe) |>
+  add_model(enet_model)
+
+enet_wf
+
+```
+
+### K-Nearest Neighbors
+
+```{r}
+#| label: model-knn
+
+# KNN, including tuned number of neighbors and no weights
+knn_model <- nearest_neighbor(neighbors = tune()) |>
+  set_engine("kknn") |>
+  set_mode("classification")
+
+knn_wf <- workflow() |>
+  add_recipe(ess_recipe) |>
+  add_model(knn_model)
+
+knn_wf
+
+```
+
+### Decision Tree
+
+```{r}
+#| label: model-tree
+
+# Decision tree, including tuning for pruning, depth, min people per leaf and weights
+tree_model <- decision_tree(cost_complexity = tune(),
+                            tree_depth = tune(),
+                            min_n = tune()) |>
+  set_engine("rpart") |>
+  set_mode("classification")
+
+tree_wf <- workflow() |>
+  add_case_weights(anweight) |>
+  add_recipe(ess_recipe) |>
+  add_model(tree_model)
+
+tree_wf
+
+```
+
+### Baseline Model
+
+```{r}
+#| label: model-baseline
+
+# Baseline predicting the overall share of early leavers
+null_model <- null_model() |>
+  set_engine("parsnip") |>
+  set_mode("classification")
+
+null_wf <- workflow() |>
+  add_recipe(ess_recipe) |>
+  add_model(null_model)
+
+null_wf
+
+```
+
+## Tuning on Time-Based Folds
+
+```{r}
+#| label: tuning-setup
+
+# Creating the metrics for comparing on risk, precision and recall for the policy review
+ess_metrics <- metric_set(roc_auc, precision, recall)
+
+# Save predictions to enable the choice for a threshold
+ess_control <- control_grid(save_pred = TRUE)
+
+```
+
+### Elastic Net (logistic)
+
+```{r}
+#| label: tune-elastic-net
+#| cache: true
+
+# Setting a seed for reproducibility
+set.seed(20261209)
+
+# Creating 25 combinations of penalty and mixture (5 values each)
+enet_grid <- grid_regular(penalty(), mixture(), levels = 5)
+
+enet_grid
+
+# Fitting every combination on each time fold and saving the predictions
+enet_res <- tune_grid(enet_wf,
+                      resamples = time_folds,
+                      grid = enet_grid,
+                      metrics = ess_metrics,
+                      control = ess_control)
+
+# Presenting the 5 best combinations by mean AUC
+show_best(enet_res, metric = "roc_auc")
+
+```
+
+### K-Nearest Neighbors
+
+```{r}
+#| label: tune-knn
+#| cache: true
+
+# Choosing a wide range of neighbor values, since early leaving is a rare event relative to the sample size
+knn_grid <- tibble(neighbors = c(10, 25, 50, 100, 200, 300, 500))
+
+# Fitting every value on each time fold and saving the predictions
+knn_res <- tune_grid(knn_wf,
+                     resamples = time_folds,
+                     grid = knn_grid,
+                     metrics = ess_metrics,
+                     control = ess_control)
+
+# Presenting the 5 best neighbor values by mean AUC
+show_best(knn_res, metric = "roc_auc")
+
+```
+
+### Decision Tree
+
+```{r}
+#| label: tune-tree
+#| cache: true
+
+# Creating 27 combinations of pruning, depth and minimum group size (3 values each)
+tree_grid <- grid_regular(cost_complexity(), tree_depth(), min_n(), levels = 3)
+
+tree_grid
+
+# Fitting every combination on each time fold and saving the predictions
+tree_res <- tune_grid(tree_wf,
+                      resamples = time_folds,
+                      grid = tree_grid,
+                      metrics = ess_metrics,
+                      control = ess_control)
+
+# Presenting the 5 best combinations by mean AUC
+show_best(tree_res, metric = "roc_auc")
+
+```
+
+### Baseline Model
+
+```{r}
+#| label: fit-baseline
+#| cache: true
+
+# Fitting the baseline on each time fold and saving the predictions
+null_res <- fit_resamples(null_wf,
+                          resamples = time_folds,
+                          metrics = ess_metrics,
+                          control = control_resamples(save_pred = TRUE))
+
+# Presenting the baseline's average scores across the 3 folds
+collect_metrics(null_res)
+
+```
+
+## Model Comparison
+
+### Table
+
+```{r}
+
+
+
+```
+
+### Chart
+
+```{r}
+
+
+
+```
+
+
+
+
+
+
