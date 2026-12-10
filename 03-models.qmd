@@ -314,20 +314,238 @@ collect_metrics(null_res)
 ### Table
 
 ```{r}
+#| label: model-comparison
 
+# Choosing the best AUC results for each model and binding them into one table
+model_comparison <- bind_rows(
+  show_best(enet_res, metric = "roc_auc", n = 1) |>
+    mutate(
+      model = "Elastic net"
+    ),
+  show_best(knn_res, metric = "roc_auc", n = 1) |>
+    mutate(
+      model = "KNN"
+    ),
+  show_best(tree_res, metric = "roc_auc", n = 1) |>
+    mutate(
+      model = "Decision tree"
+    ),
+  collect_metrics(null_res) |>
+    filter(.metric == "roc_auc") |>
+    mutate(
+      model = "Baseline"
+    )
+) |>
+  select(model, mean, std_err) |>
+  arrange(desc(mean))
 
+model_comparison
+
+# Saving the table
+write_csv(model_comparison, "results/model-comparison.csv")
 
 ```
 
-### Chart
+### Plot
 
 ```{r}
+#| label: model-comparison-plot
 
+# Reordering the models from best to worst
+model_comparison <- model_comparison |>
+  mutate(model = factor(model, levels = model))
 
+# Plotting mean AUC of each model with the coin-flip line at 0.5 as baseline
+comparison_plot <- model_comparison |>
+  ggplot(mapping = aes(x = model, y = mean)) +
+  geom_col() +
+  geom_errorbar(mapping = aes(ymin = mean - std_err, ymax = mean + std_err), width = 0.2) +
+  geom_hline(yintercept = 0.5, linetype = "dashed") +
+  geom_text(mapping = aes(label = round(mean, 3)), vjust = -1) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(
+    title = "Elastic net ranks early leavers the best; all models beat the baseline",
+    subtitle = "Mean ROC AUC across three time-based validation rounds (8, 9, 10)",
+    x = NULL,
+    y = "ROC AUC",
+    caption = "Source: European Social Survey, Rounds 5-10. Dashed line = coin-flip (= 0.5)."
+  ) +
+  theme_minimal()
+  
+comparison_plot
+
+# Saving the chart
+ggsave("figures/model-comparison.png", comparison_plot, width = 8, height = 5)
 
 ```
 
 
+## Threshold Choice
+
+```{r}
+#| label: threshold-choice
+
+# Choosing the best elastic net setting (including tuning)
+best_enet <- select_best(enet_res, metric = "roc_auc")
+
+# Retrieving saved predictions from the three validation rounds
+enet_cv_preds <- collect_predictions(enet_res, parameters = best_enet)
+
+# Create a function that flags everyone above a cutoff and compute the share of flagged individuals, the precision and recall
+check_threshold <- function(cutoff) {
+  enet_cv_preds |>
+    mutate(.pred_class = factor(if_else(.pred_1 >= cutoff, 1, 0), levels = c(1, 0))) |>
+    summarize(threshold = cutoff,
+              share_flagged = mean(.pred_class == "1"),
+              precision = precision_vec(early_leaver, .pred_class),
+              recall = recall_vec(early_leaver, .pred_class))
+}
+
+# Experimenting with several cutoffs (ranging from very sensitive to default 50%)
+threshold_table <- bind_rows(
+  check_threshold(0.05),
+  check_threshold(0.09),
+  check_threshold(0.15),
+  check_threshold(0.20),
+  check_threshold(0.30),
+  check_threshold(0.50)
+  )
+                           
+threshold_table
+
+# Saving the table
+write_csv(threshold_table, "results/threshold-table.csv")
+
+```
+
+## Final Model and Test on Round 11 
+
+### Final Fit
+
+```{r}
+#| label: final-fit
+
+# Including the best penalty and mixture into the elastic net workflow
+final_enet_wf <- finalize_workflow(enet_wf, best_enet)
+
+# Training the best model on all training data (rounds 5-10)
+final_enet_fit <- fit(final_enet_wf, data = data_train)
+
+# Predicting risk for every individual in the testing data (round 11)
+test_preds <- augment(final_enet_fit, new_data = data_test)
+
+# AUC on the test round
+roc_auc(test_preds, truth = early_leaver, .pred_1)
+
+```
+
+### Testing Threshold
+
+```{r}
+#| label: test-threshold
+
+# Flagging everyone >= 15% cutoff 
+test_preds <- test_preds |>
+  mutate(.pred_class = factor(if_else(.pred_1 >= 0.15, 1, 0), levels = c(1, 0)))
+
+# Summarizing the share flagged, precision and recall on testing data
+test_results <- test_preds |>
+  summarize(
+    auc = roc_auc_vec(early_leaver, .pred_1),
+    threshold = 0.15,
+    share_flagged = mean(.pred_class == "1"),
+    precision = precision_vec(early_leaver, .pred_class),
+    recall = recall_vec(early_leaver, .pred_class)
+  )
+
+test_results
+
+# Saving 
+write_csv(test_results, "results/test-results.csv")
+
+```
+
+## Variable Importance
+
+```{r}
+#| label: variable-importance
+
+# Including the coefficients into the final elastic net 
+enet_coef <- final_enet_fit |>
+  extract_fit_parsnip() |>
+  tidy() |>
+  arrange(desc(abs(estimate)))
+
+# Showing the 15 most important predictors
+enet_coef |>
+  slice_head(n = 15)
+
+# Saving the coefficients 
+write_csv(enet_coef, "results/enet-coefficients.csv")
+
+# Plotting the 10 most important predictors
+importance_plot <- enet_coef |>
+  filter(term != "(Intercept)") |>
+  slice_head(n = 10) |>
+  mutate(term = fct_reorder(.f = term, .x = abs(estimate))) |>
+  ggplot(mapping = aes(abs(estimate), term)) +
+  geom_col() +
+  labs(
+    title = "Parents' education best predicts early school leaving",
+    x = "Importance (absolute standardized coefficients)",
+    y = NULL,
+    caption = "Source: European Social Survey (rounds 5-10)"
+  ) +
+  theme_minimal()
+
+importance_plot
+
+# Saving the chart
+ggsave("figures/variable-importance.png", importance_plot, width = 8, height = 5)
+
+```
+
+## Test Results by Country
+
+### Set up
+
+```{r}
+#| label: test-by-country-set-up
+
+# Binding the country variable back to the test predictions
+test_preds_country <- bind_cols(
+  data_clean |>
+    filter(essround == 11) |>
+    select(cntry), 
+  test_preds
+)
+
+# Weighted actual and predicted early leaver rate by country
+test_by_country <- test_preds_country |>
+  group_by(cntry) |>
+  summarize(
+    n = n(),
+    actual_rate = weighted.mean(early_leaver == "1", as.double(anweight)), 
+    predicted_rate = weighted.mean(.pred_1, as.double(anweight))
+  ) |>
+  mutate(
+    error = predicted_rate - actual_rate)
+
+test_by_country
+
+# Saving the table
+write_csv(test_by_country, "results/test-by-country.csv")
+
+```
+
+### Mapping
+
+```{r}
+#| label: test-by-country
+
+#
+
+```
 
 
 

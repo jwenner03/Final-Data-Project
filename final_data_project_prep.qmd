@@ -121,6 +121,26 @@ data_joined |>
 
 ```
 
+**Creating the "early leavers" variable**
+
+```{r}
+
+# Recoding ESS missing codes in education to NA and creating the early leaver variable
+# Early leaver (Eurostat definition): aged 18-24, at most lower secondary education (eisced 1-2), not in education (edctn == 0)
+data_joined <- data_joined |>
+  mutate(
+    eisced = if_else(eisced %in% c(0, 55, 77, 88, 99), NA, eisced),
+    early_leaver = if_else(is.na(eisced), NA,
+                           if_else(eisced %in% c(1, 2) & edctn == 0, 1, 0))
+  )
+
+# Checking the share of early leavers by round
+data_joined |>
+  count(essround, early_leaver)
+
+
+```
+
 **Data insights of the merged dataset**
 
 ```{r}
