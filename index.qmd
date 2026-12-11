@@ -17,15 +17,15 @@ execute:
 
 ## Data
 
-**Source.** ESS rounds 5-11, 2010-2023, all respondents aged 18-24 in the EU Member States. This gives 22,222 respondents from 24 countries; data for Luxembourg, Malta and Romania is not available.
+**Source.** European Social Survey (ESS), rounds 5 to 11 (2010 to 2023) for 18-24 year old residents of EU Member States. 22,360 observations; 138 lack information on level of education and are omitted, leaving 22,222. All member states except Luxembourg, Malta and Romania.
 
-**Outcome.** 18-24 year old, with no more than lower secondary qualifications, and not currently studying. The ESS question asks about studies in the past 7 days; the standard definition of "early leaver" refers to the past 4 weeks.
+**Outcome.** Early leaver, 18-24 year old, maximum attainment lower secondary, not in education in previous 7 days. Approximately 1 in 9 (10.9%, using weights) over rounds 5-10. Differs slightly from standard definition in that it relates to previous 7 days and excludes education paid for by an employer, so may include some on an apprenticeship.
 
-**Predictors.** A range of characteristics of the individual, their parents and their country of residence, all measured prior to (or independent of) the individual's education. These are: parents' educational attainment; mother's and father's employment status and occupation at age 14; sex; born in country of residence (self and both parents); and youth unemployment rate, by country and year, from Eurostat. Variables directly relating to level of study and current activity have thus been excluded.
+**Predictors.** A range of characteristics of the individual, their parents and their country of residence, all measured prior to (or independent of) the individual's education. These are: parents' educational attainment and response "don't know" for each; mother's and father's employment status and occupation at age 14; sex; born in country of residence (self and both parents); and youth unemployment rate, by country and year, from Eurostat. Variables directly relating to level of study and current activity have thus been excluded. Country was not included as a covariate.
 
 **Training and test samples.** All observations from rounds 5-10 (n = 19,454) form the training set, and all from round 11 (n = 2,768) are used for testing. Descriptive figures and tables all refer to the training set, that is, rounds 5-10.
 
-**Caveats.** "Refuse to answer" and "don't know" responses have been classed as missing values. There is no information on parents' qualifications for the seven countries where round 10 was self-completed (online or on paper). The number of observations for some countries is very low (for example 104 for Latvia over rounds 5-10), so estimated percentages should be interpreted with care. None of these results would imply a causal relationship.
+**Caveats.** Some individuals on an apprenticeship may be included as early leavers. "Refuse to answer" and "don't know" responses have been classed as missing values. There is no information on parents' qualifications for the seven countries where round 10 was self-completed (online or on paper). A much higher proportion lack information on father's education in round 10 (45%) than round 11 (8%). The number of observations for some countries is very low (for example 104 for Latvia over rounds 5-10), so estimated percentages should be interpreted with care. 15 of the 24 countries appear in all 6 rounds used for training. None of these results would imply a causal relationship.
 
 Full steps are on the Data Preparation page (`01-data-prep.qmd`).
 
@@ -33,27 +33,27 @@ Full steps are on the Data Preparation page (`01-data-prep.qmd`).
 
 **Weights.** Applying standard weights, 10.9% can be classed as early leavers, compared to 9.2% unweighted. All subsequent calculations use the weights.
 
-**Over time.** The proportion decreases between 2010 (13.1%) and 2014 (9.4%) and remains between 9-11% in later years. At no point does the overall rate reach the 9% benchmark.
-
 ![](figures/chart-round.png)
 
-**Between countries.** It ranges widely, from a low of 3.0% in Slovenia to a high of 17.5% in Spain, with 13 out of 24 exceeding 9%.
+**Over time.** Between 2010 and 2014, the proportion decreases from 13.1% to 9.4% and subsequently varies between 9% and 11%, failing to achieve the target of less than 9%. As the countries represented change, the Charts & Maps page gives equivalent figures for the 15 common to all training rounds. Similar decrease to about 9% by 2014 (13.5% to 9.2%), rising slightly to 9.4% in 2021. Given the official decrease over this period, there may be some element of random variation, with of the order of 3,000 observations per year.
 
 ![](figures/chart-country.png)
 
-**According to father's education.** Ranges from 29% if the father has the lowest level of education, to 3% if he has a Master's or higher. It is as high as 18% for those who didn't know their father's level of education, so it seemed worthwhile recording this category.
+**Between countries.** Considerable variation by country, from a low of 3.0% (Slovenia) to 17.5% (Spain). 13 countries exceed 9%, as shown.
 
 ![](figures/chart-father.png)
 
-**By sex.** Higher for males, 13% compared to 9% for females.
+**According to father's education.** Decreases steeply with level attained by father, from 29% for the lowest category to 3% for Master's or higher. Most of this decrease occurs in the first 4 categories. 18% for "don't know".
 
 ![](figures/chart-gender.png)
 
-**Comparison with map based on Eurostat data.** Close correspondence overall (r=0.78). Similar pattern of high values, particularly in Spain, Portugal and Italy. Largest differences, all about 6 percentage points higher using the ESS, are for Latvia, Austria and Belgium.
+**By sex.** Higher for males at 13% than females at 9%.
 
 ![](figures/map-survey-official.png)
 
-**Youth unemployment.** Very weak relationship between this and the proportion of early leavers between countries (r=0.15).
+**Comparison with map based on Eurostat data.** Very similar (correlation 0.78) with average gap about 2.5 percentage points. Again, Spain has the highest rate and Portugal one of the highest. All the largest differences of around 6 percentage points are higher using ESS data: Latvia, Austria, Belgium.
+
+**Youth unemployment.** Little association with rate of youth unemployment in country of residence (correlation 0.15).
 
 Code for all charts and maps is on the Charts & Maps page (`02-maps.qmd`).
 
@@ -63,7 +63,11 @@ Code for all charts and maps is on the Charts & Maps page (`02-maps.qmd`).
 
 ## Results
 
-*Jonas: model comparison, test round, variable importance. Ana: error map.*
+*Jonas: model comparison, test round, variable importance.*
+
+![](figures/map-model-error.png)
+
+**Where the model is wrong.** The predicted rate of early leavers for individual countries on test round 11 differs from the observed rate, on average, by around 4 percentage points. The model under-predicts the rate for Austria and Hungary (8% and 11% compared with 21% and 22% observed) and over-predicts, by smaller amounts, for Ireland, Slovakia, Slovenia and Croatia. There is thus marked regression towards the mean, all predictions lying between 4 and 15% whereas the range of observed proportions is 0 to 22%. As the model contains almost no country-specific information and some of the observed values are based on small numbers of observations (103, 43 for Austria and Slovakia respectively) this is not surprising.
 
 ## Discussion And Limitations
 

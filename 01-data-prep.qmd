@@ -11,7 +11,7 @@ execute:
   message: false
 ---
 
-Reads in and processes most of the data required for the rest of the project. Filters to 18 to 24 year olds living in an EU member state; joins on the relevant country and year youth unemployment rate; generates the early leaver variable; writes out to a single file. The maps page and all of the models use this file as input.
+Reads in and processes most of the data needed for all subsequent pages. Restricts to 18-24 year olds resident in an EU member state; adds youth unemployment rate by country and year; constructs early leaving; changes all other no-answer responses to NA; adds labels to categories; drops observations with unknown education. All further work on the charts and models pages uses this single file.
 
 ## Setup
 
@@ -24,7 +24,7 @@ library(eurostat)
 
 ## Survey Data
 
-Data from the European Social Survey. The ESS fieldwork is conducted every two years in a range of European countries. We have responses from rounds 5-11, that is, 2010-2023. There will be one observation per individual. The data set should not go on GitHub (ESS recommends against reposting its data), hence the need for a file called `data/ESS_subset_data.csv`.
+The data come from the European Social Survey (ESS), conducted every two years in a varying set of countries. We require rounds 5-11, that is, 2010 to 2023 inclusive. There will therefore be as many rows as individuals. As the ESS asks that the data not be re-distributed, this file should not be placed on GitHub. You will need to download `ESS_subset_data.csv` and place it in `data`. Hence the first thing printed is `dim()` of the raw data. There are 351,023 individuals of all ages, from all countries surveyed.
 
 ```{r}
 #| label: reading-survey
@@ -36,7 +36,7 @@ ess <- read_csv("data/ESS_subset_data.csv")
 dim(ess)
 ```
 
-An individual aged 18-24 who has completed no more than lower secondary education (that is, up to about 15) and is not currently studying or undergoing further training counts as an 'early leaver' for EU purposes. Hence restrict to 18 to 24 year olds. And to EU member states, since it is they who have set themselves the goal of less than 9% of young people being early leavers by 2030. Data are available for 24 out of 27 EU member states, all except Luxembourg, Malta and Romania.
+An individual aged 18-24 who has completed no more than lower secondary education (that is, up to completion of lower secondary, around age 15) and is not currently studying or undergoing further training counts as an 'early leaver' for EU purposes. Hence restrict to 18 to 24 year olds. And to EU member states, since it is they who have set themselves the goal of less than 9% of young people being early leavers by 2030. All member states except Luxembourg, Malta and Romania, that is, 24 countries. There are 22,360 observations.
 
 ```{r}
 #| label: filtering-young-eu
@@ -55,14 +55,14 @@ nrow(ess_young)
 n_distinct(ess_young$cntry)
 ```
 
-Want the year each individual was interviewed, in order to match on the appropriate youth unemployment rate. This is not supplied for any of the individuals in rounds 10 and 11, nor for a small number in other rounds. Assign them a fixed year for the relevant round (2021 and 2023 respectively); all other individuals are assigned the year they were actually interviewed.
+Add a year for each observation, so as to be able to add the appropriate youth unemployment rate. The actual year of interview is not recorded for any individuals in rounds 10 and 11, 191 individuals in round 5, 3 in round 8. Assign the "reference" year for the relevant round, 2010, 2016, 2021, 2023. Interviews for round 10 took place between September 2020 and August 2022, so 2021 is approximately mid-way; round 11 is designated 2023/24. All other individuals are allocated the year of interview.
 
 ```{r}
 #| label: assigning-years
 
-# Identifying where interview year is missing
+# Identifying where interview year is missing (blank or coded 9999)
 ess_young |>
-  count(essround, missing_year = is.na(inwyys))
+  count(essround, missing_year = is.na(inwyys) | inwyys == 9999)
 
 # Assigning each survey round to a specific year
 ess_young <- ess_young |>
@@ -85,7 +85,7 @@ sum(is.na(ess_young$year))
 
 ## Eurostat Data
 
-Eurostat is the statistical office of the EU. Download youth unemployment rates, that is, aged 15 to 24, for all countries and years.
+Obtain from Eurostat, the EU's central statistics office, annual unemployment rates. Select only rates for 15-24 year olds. Nothing is output as there are appropriate checks at the start of the next section.
 
 ```{r}
 #| label: loading-unemployment
@@ -112,7 +112,7 @@ unemp_new <- unemp |>
 
 ## Merging the two datasets
 
-Join the relevant country, year unemployment rate to all observations.
+Add to each individual the rate applicable to their country in that year. Both checks output: that the number of observations is unchanged, and that there are no NAs.
 
 ```{r}
 #| label: merging
@@ -128,7 +128,7 @@ sum(is.na(data_joined$youth_unemp))
 
 ## Early Leaver Column
 
-Generate a variable to act as the response variable for all the models: 1 if an early leaver, 0 otherwise, NA if unknown. Almost identical to the definition used for official statistics; the main difference is that we know whether the person has been studying in the past 7 days, whereas the official statistic is over the previous 4 weeks.
+Construct variable to be used as response in all subsequent models: 1 if an early leaver, 0 otherwise, NA if there is no information. Broadly equivalent to the standard definition, except i) it refers to being in education in the last 7 days compared with 4 weeks, and ii) excludes education paid for by an employer, whereas all education and training is included officially, so that some on an apprenticeship may be deemed an early leaver.
 
 ```{r}
 #| label: creating-early-leaver
@@ -154,7 +154,7 @@ data_joined |>
 
 A number of possible responses to questions, such as refusal, don't know and no answer, are coded with numbers. R would interpret these as legitimate responses, so replace them all with NAs, according to the relevant codes listed in the ESS documentation.
 
-With one exception: don't know the maximum educational qualification attained by each parent. There are quite a lot of these (1,518 and 801), so create 2 binary variables flagging these responses, then replace the code with NA as above.
+However "don't know" is retained as a valid response to the 2 questions on parents' highest level of education, answered so by 1,518 about their father and 801 about their mother. Variables are therefore created taking value 1 for these responses, and the response itself changed to NA as for all others. See charts page for proportion of early leavers (18% compared with 10.9% overall).
 
 Code 66 = not applicable, is used for the occupations of parents, generally where the parent was not in work, was deceased or was absent when the individual was 14. All this can be inferred from variables asking about each parent's employment status at that time.
 
@@ -208,7 +208,7 @@ data_clean <- data_joined |>
 
 ## Category Labels
 
-Various variables, for example on occupation of each parent, consist of a range of codes denoting types of job. Clearly these should be regarded as factors; convert the codes to text labels so the legends on graphics are sensible, and so that the modelling functions interpret them as factors.
+Many variables take values corresponding to broad categories. Change all to text labels and make factors. This ensures sensible axis and legend labels on graphs, and appropriate handling in most model-fitting functions.
 
 ```{r}
 #| label: labelling-categories
@@ -268,7 +268,7 @@ data_clean <- data_clean |>
 
 ## Observations without outcome
 
-There are 138 individuals for whom we don't know the answer to the key question. Remove all these observations, so all subsequent analyses refer to the same set of 22,222 individuals.
+There are 138 observations for whom no level of education can be ascertained, of whom 63 are in round 10. Drop all these, leaving 22,222 observations used on all subsequent pages.
 
 ```{r}
 #| label: keeping-known-outcome
@@ -285,7 +285,7 @@ nrow(data_clean)
 
 ## Saving Clean Data
 
-So write to a file in `data` (not to go on GitHub). This will be input to the analyses on the Maps and Models pages.
+Write out to one data file. Make it rds format to retain variables as factors; writing out to csv would revert them to characters. To be read in at start of charts and models pages. (Also should not be on GitHub.)
 
 ```{r}
 #| label: saving-clean-data
@@ -297,9 +297,33 @@ write_rds(data_clean, "data/ess_clean.rds")
 file.exists("data/ess_clean.rds")
 ```
 
+## Column Guide
+
+Columns of clean file that charts & models use.
+
+| Column | Meaning |
+|:--|:--|
+| `cntry` | Country |
+| `essround` | Survey round (5 to 11) |
+| `year` | Year used for unemployment rate: interview year, or reference year for round |
+| `round_year` | Reference year for round |
+| `agea` | Age |
+| `gndr` | Gender |
+| `eisced` | Highest level of education |
+| `edctn` | In education in last 7 days (1 = yes) |
+| `early_leaver` | Outcome: 1 = early leaver, 0 = not |
+| `eiscedf`, `eiscedm` | Father's, mother's highest level of education |
+| `father_edu_dont_know`, `mother_edu_dont_know` | 1 = answered "don't know" about that parent's education |
+| `emprf14`, `emprm14` | Father's, mother's work status when person was 14 |
+| `occf14b`, `occm14b` | Father's, mother's occupation when person was 14 |
+| `brncntr` | Born in country |
+| `facntr`, `mocntr` | Father, mother born in country |
+| `youth_unemp` | Youth unemployment rate in country & year (Eurostat) |
+| `anweight` | Survey weight |
+
 ## Checks
 
-Some simple summaries of the data set by round (number of observations and number of early leavers) and the number of NAs in each variable.
+Produce some features. First table gives counts and counts of early leavers by round; second gives count of NAs by column; third gives percent of NAs, for variables entering the models only. As many as 26% lack information on mother's occupation, 15% on father's education; 43% lack at least one.
 
 ```{r}
 #| label: checking-clean-data
@@ -316,4 +340,22 @@ data_clean |>
   filter(blanks > 0) |>
   arrange(desc(blanks)) |>
   print(n = Inf)
+
+# Listing blanks among columns the models use, as percent of people
+model_columns <- c("eiscedf", "eiscedm", "emprf14", "emprm14", "occf14b",
+                   "occm14b", "gndr", "brncntr", "facntr", "mocntr",
+                   "youth_unemp")
+
+data_clean |>
+  summarize(across(all_of(model_columns), \(x) 100 * mean(is.na(x)))) |>
+  pivot_longer(everything(), names_to = "column",
+               values_to = "percent_blank") |>
+  arrange(desc(percent_blank)) |>
+  knitr::kable(digits = 1)
+
+# Calculating percent of people with at least one of those blanks
+data_clean |>
+  summarize(
+    percent_any_blank = 100 * mean(if_any(all_of(model_columns), is.na))
+  )
 ```

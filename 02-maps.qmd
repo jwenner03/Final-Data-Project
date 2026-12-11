@@ -11,7 +11,7 @@ execute:
   message: false
 ---
 
-Some descriptive statistics on early leaving. Based on survey rounds 5 to 10; we want to keep round 11 aside for model evaluation.
+Some descriptive statistics on early leaving. Based on survey rounds 5 to 10; we want to keep round 11 aside for model evaluation. The exception is the last map, which shows the model's results on round 11.
 
 ## Setup
 
@@ -40,7 +40,7 @@ dir.create("figures", showWarnings = FALSE)
 eu_blue <- "#5B7DC4"
 eu_pale <- "#C9D7F2"
 eu_yellow <- "#F3CF63"
-eu_grey <- "#B5BAC6"
+eu_grey <- "#C4C7CF"
 eu_ink <- "#3E4350"
 
 # Saving one look for all charts
@@ -63,9 +63,25 @@ source_note <- paste(
 )
 ```
 
+```{r}
+#| label: naming-countries
+
+# Saving country names for charts & tables
+# (ESS uses GR for Greece, Eurostat uses EL)
+country_names <- c(
+  AT = "Austria", BE = "Belgium", BG = "Bulgaria", CY = "Cyprus",
+  CZ = "Czechia", DE = "Germany", DK = "Denmark", EE = "Estonia",
+  EL = "Greece", ES = "Spain", FI = "Finland", FR = "France",
+  GR = "Greece", HR = "Croatia", HU = "Hungary", IE = "Ireland",
+  IT = "Italy", LT = "Lithuania", LU = "Luxembourg", LV = "Latvia",
+  MT = "Malta", NL = "Netherlands", PL = "Poland", PT = "Portugal",
+  RO = "Romania", SE = "Sweden", SI = "Slovenia", SK = "Slovakia"
+)
+```
+
 ## Survey Weights
 
-On average, an individual in this survey will represent a certain number of 18 to 24 year olds. These are the anweights. The table shows the percentage of early leavers with and without these weights.
+Individuals vary in the probability of being included in the sample, and countries vary in population. Individuals are therefore allocated a weight, `anweight`, reflecting their relative importance to represent the whole population. The table compares proportions of early leavers ignoring and using these.
 
 ```{r}
 #| label: comparing-weights
@@ -90,7 +106,44 @@ data_train |>
   knitr::kable(digits = 1)
 ```
 
-Applying standard weights, 10.9% can be classed as early leavers, compared to 9.2% unweighted. All subsequent calculations use the weights.
+Proportion is thus 10.9% using weights versus 9.2%. The greater value largely reflects the increased weight given to countries such as Germany, Italy and Spain, all above average. All subsequent figures use weights.
+
+## Countries Per Round
+
+Shows distribution of countries over the 7 rounds. Test data, round 11, highlighted. 15 countries occur in all 6 training rounds. The trend is therefore over changing groups of countries; also the number of rounds represented by each bar varies, from 2 (Greece, Latvia) to 6, with Croatia in 3. 2 countries, Czechia and Denmark, do not occur in the test round.
+
+```{r}
+#| label: charting-countries-per-round
+
+# Marking which countries took part in which round
+chart_rounds <- data_clean |>
+  distinct(cntry, essround, round_year) |>
+  mutate(
+    country = unname(country_names[cntry]),
+    use = if_else(essround == 11, "Test round", "Training rounds")
+  ) |>
+  ggplot(aes(x = factor(round_year), y = fct_rev(country), color = use)) +
+  geom_point(size = 3) +
+  scale_color_manual(
+    values = c("Training rounds" = eu_blue, "Test round" = eu_yellow),
+    breaks = c("Training rounds", "Test round"),
+    name = NULL
+  ) +
+  labs(
+    title = "Not Every Country Took Part In Every Round",
+    subtitle = "One dot = country has young people in that survey round",
+    x = "Survey round (reference year)",
+    y = NULL,
+    caption = "Source: European Social Survey, rounds 5 to 11."
+  ) +
+  theme_eu +
+  theme(legend.position = "top")
+
+chart_rounds
+
+ggsave("figures/chart-rounds.png", chart_rounds, width = 8, height = 7,
+       bg = "white")
+```
 
 ## Early Leaving Over Time
 
@@ -116,7 +169,7 @@ chart_round <- rate_by_round |>
   labs(
     title = "Early Leaving Fell Until 2014, Then Stalled Above EU Target",
     subtitle = "Share of 18 to 24 year olds who are early school leavers",
-    x = "Survey round (main year)",
+    x = "Survey round (reference year)",
     y = NULL,
     caption = source_note
   ) +
@@ -129,7 +182,34 @@ ggsave("figures/chart-round.png", chart_round, width = 8, height = 5,
        bg = "white")
 ```
 
-The proportion decreases between 2010 (13.1%) and 2014 (9.4%) and remains between 9-11% in later years. At no point does the overall rate reach the 9% benchmark.
+Between 2010 and 2014, the proportion decreases from 13.1% to 9.4% and subsequently varies between 9% and 11%, failing to achieve the target of less than 9%. As the countries represented change, the table gives equivalent figures for the 15 common to all training rounds. Similar decrease to about 9% by 2014 (13.5% to 9.2%), rising slightly to 9.4% in 2021. Given the official decrease over this period, there may be some element of random variation, with of the order of 3,000 observations per year.
+
+```{r}
+#| label: checking-same-countries
+
+# Finding countries that took part in all six training rounds
+countries_all_rounds <- data_train |>
+  distinct(cntry, essround) |>
+  count(cntry) |>
+  filter(n == 6) |>
+  pull(cntry)
+
+# Listing those countries
+paste(unname(country_names[countries_all_rounds]), collapse = ", ")
+
+# Comparing rate for all countries & for those same countries, by round
+data_train |>
+  mutate(in_all_rounds = cntry %in% countries_all_rounds) |>
+  group_by(round_year) |>
+  summarize(
+    countries = n_distinct(cntry),
+    all_countries = 100 * weighted.mean(early_leaver, anweight),
+    same_countries = 100 * weighted.mean(
+      early_leaver[in_all_rounds], anweight[in_all_rounds]
+    )
+  ) |>
+  knitr::kable(digits = 1)
+```
 
 ## Early Leaving By Country
 
@@ -149,7 +229,8 @@ sum(rate_by_country$rate > 9)
 
 # Drawing bar chart, darker bars = above EU target
 chart_country <- rate_by_country |>
-  ggplot(aes(x = rate, y = reorder(cntry, rate), fill = rate > 9)) +
+  mutate(country = unname(country_names[cntry])) |>
+  ggplot(aes(x = rate, y = reorder(country, rate), fill = rate > 9)) +
   geom_col(width = 0.7) +
   geom_vline(xintercept = 9, color = eu_ink, linetype = "dashed") +
   scale_fill_manual(
@@ -174,7 +255,7 @@ ggsave("figures/chart-country.png", chart_country, width = 8, height = 7,
        bg = "white")
 ```
 
-It ranges widely, from a low of 3.0% in Slovenia to a high of 17.5% in Spain, with 13 out of 24 exceeding 9%.
+Considerable variation by country, from a low of 3.0% (Slovenia) to 17.5% (Spain). 13 countries exceed 9%, as shown. Some are based on very small numbers; only 104 observations for Latvia.
 
 ## Early Leaving By Father's Education
 
@@ -224,7 +305,7 @@ ggsave("figures/chart-father.png", chart_father, width = 8, height = 5,
        bg = "white")
 ```
 
-Ranges from 29% if the father has the lowest level of education, to 3% if he has a Master's or higher. It is as high as 18% for those who didn't know their father's level of education, so it seemed worthwhile recording this category.
+Decreases steeply with level attained by father, from 29% for the lowest category to 3% for Master's or higher. Most of this decrease occurs in the first 4 categories. 18% for "don't know".
 
 ## Early Leaving By Gender
 
@@ -263,40 +344,7 @@ ggsave("figures/chart-gender.png", chart_gender, width = 8, height = 3.5,
        bg = "white")
 ```
 
-Higher for males, 13% compared to 9% for females.
-
-## Countries Per Round
-
-Countries represented in each survey round. So this includes round 11 as well, and is unrelated to early leaving.
-
-```{r}
-#| label: charting-countries-per-round
-
-# Marking which countries took part in which round
-chart_rounds <- data_clean |>
-  distinct(cntry, essround) |>
-  mutate(use = if_else(essround == 11, "Test round", "Training rounds")) |>
-  ggplot(aes(x = factor(essround), y = fct_rev(cntry), color = use)) +
-  geom_point(size = 3) +
-  scale_color_manual(
-    values = c("Training rounds" = eu_blue, "Test round" = eu_yellow),
-    name = NULL
-  ) +
-  labs(
-    title = "Not Every Country Took Part In Every Round",
-    subtitle = "One dot = country has young people in that survey round",
-    x = "Survey round",
-    y = NULL,
-    caption = "Source: European Social Survey, rounds 5 to 11."
-  ) +
-  theme_eu +
-  theme(legend.position = "top")
-
-chart_rounds
-
-ggsave("figures/chart-rounds.png", chart_rounds, width = 8, height = 7,
-       bg = "white")
-```
+Higher for males at 13% than females at 9%.
 
 ## Correlation With Youth Unemployment
 
@@ -315,11 +363,11 @@ data_train |>
   summarize(correlation = cor(rate, youth_unemp))
 ```
 
-Very weak relationship between this and the proportion of early leavers between countries (r=0.15).
+Little association with rate of youth unemployment in country of residence (r=0.15).
 
 ## Comparison With Eurostat
 
-The rate of early school leaving is also published by Eurostat for all EU countries, based on considerably larger sample sizes. For 2010 to 2021 (equivalent to rounds 5 to 10) these figures are averaged and plotted next to our estimates.
+Official figures are published for all countries, see table `edat_lfse_14`. These are much larger samples. Table gives average over 2010-2021, corresponding to rounds 5-10, compared with our estimate over the same period. Difference, our estimate minus official, in percentage points, is given in the last column. NAs occur for the 3 countries not represented. Note that official figures relate to all years 2010-2021, but some countries only appear in 2 or 3 of these.
 
 ```{r}
 #| label: loading-official-rates
@@ -356,13 +404,18 @@ both_rates <- official_rate |>
 
 # Listing both rates, biggest gap first
 both_rates |>
-  mutate(gap = survey - official) |>
+  mutate(country = unname(country_names[geo]), gap = survey - official) |>
   arrange(desc(abs(gap))) |>
+  select(country, official, survey, gap) |>
   knitr::kable(digits = 1)
 
 # Checking how closely the two rates move together
+# & how far apart they are on average, in percentage points
 both_rates |>
-  summarize(correlation = cor(survey, official, use = "complete.obs"))
+  summarize(
+    correlation = cor(survey, official, use = "complete.obs"),
+    average_gap = mean(abs(survey - official), na.rm = TRUE)
+  )
 ```
 
 ## Maps
@@ -398,12 +451,12 @@ map_both <- map_data |>
   geom_sf(aes(fill = rate), color = "white", linewidth = 0.2) +
   facet_wrap(~source) +
   scale_fill_gradient(
-    low = "#E6EDFA", high = "#2F4A8A", na.value = "#E3E5EA",
+    low = "#E6EDFA", high = "#2F4A8A", na.value = eu_grey,
     labels = \(x) paste0(x, "%"), name = NULL
   ) +
   coord_sf(xlim = c(2500000, 6600000), ylim = c(1350000, 5450000)) +
   labs(
-    title = "Survey & Official Numbers Agree: Early Leaving Highest In South",
+    title = "Survey & Official Numbers Broadly Agree: Spain Highest In Both",
     subtitle = "Share of 18 to 24 year olds who are early school leavers",
     caption = "Grey = not in EU or no data. Survey rates weighted."
   ) +
@@ -420,4 +473,70 @@ ggsave("figures/map-survey-official.png", map_both, width = 10,
        height = 6, bg = "white")
 ```
 
-Close correspondence overall (r=0.78). Similar pattern of high values, particularly in Spain, Portugal and Italy. Largest differences, all about 6 percentage points higher using the ESS, are for Latvia, Austria and Belgium.
+Very similar (r=0.78) with average gap about 2.5 percentage points. Again, Spain has the highest rate and Portugal one of the highest. All the largest differences of around 6 percentage points are higher using ESS data: Latvia, Austria, Belgium.
+
+## Where The Model Is Wrong
+
+Using best model (elastic net, a variation on logistic regression) and all data from test round only. Countries where actual proportion of early leavers was higher than predicted are in blue, lower in yellow. As expected, there is considerable regression to the mean: all predictions are in the range 4-15%, whereas actual proportions range from 0 to 22%. The model has almost no information specific to individual countries (only youth unemployment). Also, as shown below, actual proportions are based on quite small numbers of observations, e.g. 103 Austria, 43 Slovakia.
+
+```{r}
+#| label: reading-model-results
+
+# Reading in test round results by country, saved by models page
+test_by_country <- read_csv("results/test-by-country.csv")
+
+# Turning shares into percentages & matching country codes
+# (Eurostat uses EL for Greece, ESS uses GR)
+model_error <- test_by_country |>
+  mutate(
+    geo = if_else(cntry == "GR", "EL", cntry),
+    actual = 100 * actual_rate,
+    predicted = 100 * predicted_rate,
+    error = predicted - actual
+  ) |>
+  select(geo, people = n, actual, predicted, error)
+
+# Listing countries, biggest miss first
+model_error |>
+  arrange(desc(abs(error))) |>
+  mutate(country = unname(country_names[geo])) |>
+  select(country, people, actual, predicted, error) |>
+  knitr::kable(digits = 1)
+
+# Calculating typical size of miss, in percentage points
+model_error |>
+  summarize(average_miss = mean(abs(error)))
+```
+
+```{r}
+#| label: mapping-model-error
+#| fig-width: 8
+#| fig-height: 7
+
+# Joining model error onto country shapes
+map_error_data <- shapes |>
+  left_join(model_error, by = "geo")
+
+# Drawing map, white = model was right
+map_error <- map_error_data |>
+  ggplot() +
+  geom_sf(aes(fill = error), color = "white", linewidth = 0.2) +
+  scale_fill_gradient2(
+    low = "#2F4A8A", mid = "#F7F7F7", high = "#E0A800", midpoint = 0,
+    na.value = eu_grey, name = "Predicted minus\nactual (points)"
+  ) +
+  coord_sf(xlim = c(2500000, 6600000), ylim = c(1350000, 5450000)) +
+  labs(
+    title = "Model Misses Most In Austria & Hungary",
+    subtitle = "Predicted minus actual early leaver rate, test round 11",
+    caption = "Grey = not in EU or not in round 11. Rates weighted."
+  ) +
+  theme_eu +
+  theme(axis.text = element_blank(), panel.grid = element_blank())
+
+map_error
+
+ggsave("figures/map-model-error.png", map_error, width = 8, height = 7,
+       bg = "white")
+```
+
