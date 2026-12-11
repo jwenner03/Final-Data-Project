@@ -1,5 +1,5 @@
 ---
-title: "Models"
+title: "03 - Models"
 author: "Ana, Grayson, Jonas"
 format:
   html:
@@ -45,8 +45,6 @@ model_data <- data_clean |>
     # Marking survey weights as case weights
     anweight = importance_weights(anweight)
   )
-  
-glimpse(model_data)
 
 ```
 
@@ -127,7 +125,7 @@ ess_recipe <- recipe(early_leaver ~ ., data = data_train) |>
 ess_recipe |>
   prep() |>
   bake(new_data = NULL) |>
-  glimpse()
+  dim()
 
 ```
 
@@ -537,16 +535,5 @@ test_by_country
 write_csv(test_by_country, "results/test-by-country.csv")
 
 ```
-
-### Mapping
-
-```{r}
-#| label: test-by-country
-
-#
-
-```
-
-
 
 
