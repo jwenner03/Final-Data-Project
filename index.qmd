@@ -27,7 +27,7 @@ execute:
 
 **Caveats.** Some individuals on an apprenticeship may be included as early leavers. "Refuse to answer" and "don't know" responses have been classed as missing values. There is no information on parents' qualifications for the seven countries where round 10 was self-completed (online or on paper). A much higher proportion lack information on father's education in round 10 (45%) than round 11 (8%). The number of observations for some countries is very low (for example 104 for Latvia over rounds 5-10), so estimated percentages should be interpreted with care. 15 of the 24 countries appear in all 6 rounds used for training. None of these results would imply a causal relationship.
 
-Full steps are on the Data Preparation page (`01-data-prep.qmd`).
+Full steps are on the [Data Preparation page](01-data-prep.qmd).
 
 ## Descriptive Results And Maps
 
@@ -55,7 +55,7 @@ Full steps are on the Data Preparation page (`01-data-prep.qmd`).
 
 **Youth unemployment.** Little association with rate of youth unemployment in country of residence (correlation 0.15).
 
-Code for all charts and maps is on the Charts & Maps page (`02-maps.qmd`).
+Code for all charts and maps is on the [Charts & Maps page](02-maps.qmd).
 
 ## Methods
 
@@ -69,7 +69,7 @@ Code for all charts and maps is on the Charts & Maps page (`02-maps.qmd`).
 
 - based on yes/no rules (decision tree)
 
-Additionally, a null model is used to serve as a baseline that assigns every individual the same average risk (AUC = 0.5). Details of each model are in `03-models.qmd`.
+Additionally, a null model is used to serve as a baseline that assigns every individual the same average risk (AUC = 0.5). Details of each model are on the [Models page](03-models.html).
 
 **Validation.** We train on rounds 5-10 and test once on round 11 to simulate predicting the following survey round. To choose the best settings for the models, we use the expanding-window cross-validation method by round (5-7 -\> 8, 5-8 -\> 9, 5-9 -\> 10), instead of random folds, so that the model cannot see the future (leakage).
 

@@ -2270,7 +2270,7 @@ vertical-align: -.125em;
 </header>
 
 
-<p>This page builds and compares models that predict 18-24-year-old early school leavers, based on the European Social Survey Data (ESS) about their family background. For this, we compare three models (logistic regression with elastic net, K-nearest neighbors, and a decision tree) against a baseline model that assigns every observation the same risk (AUC = 0.5). Crucially, to mimic predicting the future with the final model, the models learn from rounds 5-10 of the ESS (19,454 observations, 9.2% leavers) in time order and are, as a last step, tested once on round 11 of the ESS (2,768 observations, 7.7% leavers). Tables are saved to <code>results/</code> and charts to <code>figures/</code>. They are displayed on the main page and <code>results/test-by-country.csv</code> contains the error map data.</p>
+<p>This page builds and compares models that predict 18-24-year-old early school leavers, based on the European Social Survey Data (ESS) about their family background. For this, we compare three models (logistic regression with elastic net, K-nearest neighbors, and a decision tree) against a baseline model that assigns every observation the same risk (AUC = 0.5). Crucially, to mimic predicting the future with the final model, the models learn from rounds 5-10 of the ESS (19,454 observations, 9.2% leavers) in time order and are, as a last step, tested once on round 11 of the ESS (2,768 observations, 7.7% leavers). Tables are saved to <code>results/</code> and charts to <code>figures/</code>. They are displayed in the <a href="index.html">report</a> and <code>results/test-by-country.csv</code> contains the error map data.</p>
 <section id="setup" class="level2">
 <h2 class="anchored" data-anchor-id="setup">Setup</h2>
 <div class="cell">
@@ -2973,7 +2973,7 @@ Computational engine: parsnip </code></pre>
 <section id="test-results-by-country" class="level2">
 <h2 class="anchored" data-anchor-id="test-results-by-country">Test Results by Country</h2>
 <p>To identify where the model performed better or worse, we look at the actual early-leaver rates and compare them to the predicted rates by country in round 11 (weighted). A negative error value (= predicted - actual) means that the model underestimated the rates. The results indicate that predictions are mainly squeezed toward the center; high-rate countries (AT, HU, DE) are underestimated, and low-rate countries (IE, SI, SK) are overestimated. Likely causes for these outcomes might include models having almost no country information besides youth unemployment (therefore not capturing other reasons why rates differ) and that in AT, DE and HU, apprenticeships may be counted as early leavers. Moreover, a few countries have smaller sample sizes, which can distort their results in both directions (CY [29], SK [43]).</p>
-<p>This table and its results are used for the error map.</p>
+<p>This table and its results are used for the <a href="index.html">error map</a>.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb53"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Binding the country variable back to the test predictions</span></span>
 <span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>test_preds_country <span class="ot">&lt;-</span> <span class="fu">bind_cols</span>(</span>

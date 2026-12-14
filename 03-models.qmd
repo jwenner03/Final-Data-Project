@@ -13,7 +13,7 @@ execute:
 
 This page builds and compares models that predict 18-24-year-old early school leavers, based on the European Social Survey Data (ESS) about their family background. For this, we compare three models (logistic regression with elastic net, K-nearest neighbors, and a decision tree) against a baseline model that assigns every observation the same risk (AUC = 0.5). 
 Crucially, to mimic predicting the future with the final model, the models learn from rounds 5-10 of the ESS (19,454 observations, 9.2% leavers) in time order and are, as a last step, tested once on round 11 of the ESS (2,768 observations, 7.7% leavers).
-Tables are saved to `results/` and charts to `figures/`. They are displayed on the main page and `results/test-by-country.csv` contains the error map data.
+Tables are saved to `results/` and charts to `figures/`. They are displayed in the [report](index.html) and `results/test-by-country.csv` contains the error map data.
 
 ## Setup
 
@@ -566,7 +566,7 @@ To identify where the model performed better or worse, we look at the actual ear
 A negative error value (= predicted - actual) means that the model underestimated the rates.
 The results indicate that predictions are mainly squeezed toward the center; high-rate countries (AT, HU, DE) are underestimated, and low-rate countries (IE, SI, SK) are overestimated. Likely causes for these outcomes might include models having almost no country information besides youth unemployment (therefore not capturing other reasons why rates differ) and that in AT, DE and HU, apprenticeships may be counted as early leavers. Moreover, a few countries have smaller sample sizes, which can distort their results in both directions (CY [29], SK [43]). 
 
-This table and its results are used for the error map. 
+This table and its results are used for the [error map](index.html). 
 
 ```{r}
 #| label: test-by-country-set-up
