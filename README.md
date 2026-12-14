@@ -27,11 +27,11 @@ The EU wants to reduce the proportion of 18 to 24 year olds who left school earl
 ESS asks that data not be redistributed, so survey file is not on GitHub.
 
 1. Make a free account on [ESS Data Portal](https://www.europeansocialsurvey.org/data-portal) & log in.
-2. Open **Datafile Builder (Wizard)**. Choose rounds 5 to 11 and all countries, with variables that give the 40 columns listed below. Download as CSV.
-3. Name file `ESS_subset_data.csv` and put it in a folder called `data` inside project folder.
+ 2. Open **Datafile Builder (Wizard)**. Select rounds 5 to 11 and all countries, select 27 variables.* Download survey dataset as `.csv` file.
+3. Rename the survey file as `ESS_subset_data.csv` and save it in a folder called `data` inside project folder.
 
-File should have 40 variables, and 27 of them should be selected manually from the following categories.
-- First 13 as below will be included in the dataset by default:
+*File should have 40 variables in total, in which 27 of them should be selected manually from the following categories.
+- First 13 as below will be included in the dataset by default, which identify file, round, person & country, and hold weights & sample design
 ```
 name essround edition proddate idno cntry dweight pspwght pweight anweight prob stratum psu
 ```
@@ -43,19 +43,19 @@ hhmmb gndr agea
 ```
 blgetmg brncntr ctzcntr facntr health mocntr
 ```
-- Select below 14 under "**Socio-demographic profile, including: type of area, education and occupation, union membership, income, marital status**":
+- Select below 14 under "**Socio-demographic profile, including: type of area, education and occupation, union membership, income, marital status**"
 ```
 domicil edctn eduyrs eisced eiscedf eiscedm emprf14 emprm14 hincfel hinctnta mnactic occf14b occm14b pdwrk
 ```
-- Select below 2 under "**Region**":
+- Select below 2 under "**Region**"
 ```
 region regunit
 ```
-- Select below 2 under "**Administrative variables; interview time, administration of split ballot**":
+- Select below 2 under "**Administrative variables; interview time, administration of split ballot**"
 ```
 inwyys mode
 ```
-First 13 identify file, round, person & country, and hold weights & sample design. Our file has 351,023 rows. Editions: ESS5 3.6, ESS6 2.7, ESS7 2.3, ESS8 2.3, ESS9 3.3, ESS10 3.3 (self-completion file 3.2), ESS11 4.2.
+Our file has 351,023 rows. Editions: ESS5 3.6, ESS6 2.7, ESS7 2.3, ESS8 2.3, ESS9 3.3, ESS10 3.3 (self-completion file 3.2), ESS11 4.2.
 
 ## How To Run
 
