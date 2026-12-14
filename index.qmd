@@ -59,26 +59,27 @@ Code for all charts and maps is on the Charts & Maps page (`02-maps.qmd`).
 
 ## Methods
 
-**Approach.** We treat early school leaving as a classification problem. This means for each young individual, the model predicts the probability of being an early leaver, using family background and national youth unemployment. The primary goal is to predict and to flag who might be at risk, instead of explaining its causes.
+**Approach.** We treat early school leaving as a classification problem. This means that for each young individual, the model predicts the probability of being an early leaver, using family background and national youth unemployment data. The goal is to predict and to flag who might be at risk and not to explain its causes.
 
 **Models.** Three models are being compared, that all learn in different ways:
 
-- linear with penalty (logistic elastic net); logistic as the outcome is yes/no and provides probabilities
+- linear with penalty (logistic elastic net); logistic, as the outcome is yes/no and provides probabilities
 
 - based on similar people (distance) (K-nearest neighbor)
 
 - based on yes/no rules (decision tree)
 
-Additionally, a null model is used to serve as a baseline, that assigns every individual the same average risk (AUC = 0.5). Details to each model are on the `03-models.qmd`.
+Additionally, a null model is used to serve as a baseline that assigns every individual the same average risk (AUC = 0.5). Details of each model are in `03-models.qmd`.
 
-**Validation.** We train on rounds 5-10 and test once on round 11, to simulate predicting the following survey round. To choose the best settings for the models, we use the expanding-window cross-validation method by round (5-7 -\> 8, 5-8 -\> 9, 5-9 -\> 10), instead of random folds, so that the model cannot see the future (leakage).
+**Validation.** We train on rounds 5-10 and test once on round 11 to simulate predicting the following survey round. To choose the best settings for the models, we use the expanding-window cross-validation method by round (5-7 -\> 8, 5-8 -\> 9, 5-9 -\> 10), instead of random folds, so that the model cannot see the future (leakage).
 
-**Preprocessing & missing data.** Rather than fully dropping individuals with incomplete answers, we transform and keep them as an "unknown" category, since missingness is not random. For instance, in round 10 several countries lack parents' education, which, if dropped, would result in removing whole countries. Further steps include median imputation for missing numbers, dummies for categorical variables, and scale normalization (required for KNN and the elastic net penalty). Crucially, all steps are learned within each training fold, which prevents leakage.
+**Preprocessing & missing data.** Rather than fully dropping individuals with incomplete answers, we transform and keep them as an "unknown" category, since missingness is not random. For instance, in round 10, several countries lack parents' education, which, if dropped, would result in removing whole countries. Further steps include median imputation for missing numbers, dummies for categorical variables, and scale normalization (required for KNN and the elastic net penalty). 
+Crucially, all steps are learned within each training fold, which prevents leakage.
 
-**Survey weights.** The ESS does not sample everyone with the exact same chance, hence we use its analysis weight (`anweight`) as case weight in the elastic net and the decision tree models, to correct for country size and representativeness. Notably, KNN cannot use weights, so it runs unweighted, which we note as a limitation.
+**Survey weights.** The ESS does not sample everyone with the exact same chance; hence, we use its analysis weight (`anweight`) as case weight in the elastic net and the decision tree models to correct for country size and representativeness. Notably, the engine for KNN (`kknn`) does not support the use of weights, so it runs unweighted, which we note as a limitation.
 
-**Tuning & metrics.** Each model's settings are chosen based on the mean ROC AUC over three folds. In this context AUC is used over accuracy, as accuracy might lead to misleading results when facing a rare outcome. Here, a model that predicts "nobody leaves" would automatically have about 91% accuracy.
-Grids:
+**Tuning & metrics.** Each model's settings are chosen based on the mean ROC AUC over the three folds. Here, AUC is used over accuracy, as accuracy might lead to misleading results when facing a rare outcome. A model that predicts "nobody leaves" would automatically have about 91% accuracy.
+Grids used:
 
 - elastic net: 5x5 = 25 combinations
 
@@ -86,17 +87,18 @@ Grids:
 
 - decision tree: 3x3x3 = 27 combinations
 
-For the policy view we also share precision and recall at the cutoff. The best fitting elastic net penalty was 1e-10 (smallest in the grid at almost zero), so the final model is almost a plain logistic regression. A likely reason is for around 19,000 about 50 predictors where included in the model. Therefore the risk of overfitting becomes very minimal. 
+For the policy view, we also share precision and recall at the cutoff. The best-fitting elastic net penalty was 1e-10 (smallest in the grid at almost zero), so the final model is almost a plain logistic regression. A likely reason is that with around 19,000 and only about 50 predictors the risk of overfitting is small. 
 
 ## Results
 
 ![](figures/model-comparison.png)
 
-**Model comparison.** All three models beat the baseline model (AUC = 0.5). The elastic net ranks leavers the best (0.767), followed by KNN (0.745) and the decision tree (0.688). The lead over KNN is about 4 times the standard error, meaning the difference is unlikely just a result of noise. Therefore, the logistic elastic net is used as the final model.
+**Model comparison.** All three models beat the baseline model (AUC = 0.5). The elastic net ranks best in cross-validation (0.767), followed by KNN (0.745) and the decision tree (0.688). The lead over KNN is about 4 times the standard error, meaning the difference is unlikely to be just a result of noise. Therefore, the logistic elastic net is used as the final model.
 
 ```{r}
 #| label: tbl-threshold
 #| echo: false
+#| tbl-cap: "Lower cutoffs catch more leavers but flag far more young people (cross-validation, Rounds 8-10)"
 
 library(tidyverse)
 
@@ -105,22 +107,23 @@ read_csv("results/threshold-table.csv") |>
 
 ```
 
-**Threshold.** Choosing a cutoff highlights a trade off: a lower cutoff leads to higher recall score and share of flagged individuals, but also lower precision. We use 0.15, which flags 18% and catches 55% of leavers in cross-validation. This is a policy decision: at 0.15, the number of flagged individuals remains manageable for schools and the administration. 
+**Threshold.** Choosing a cutoff highlights a trade-off: a lower cutoff leads to a higher recall score and share of flagged individuals, but also lower precision. We use 0.15, which flags 18% and catches 55% of leavers in cross-validation. This is a policy decision: at 0.15, the number of flagged individuals remains manageable for schools and the administration. 
 
 ```{r}
 #| label: tbl-test
 #| echo: false
+#| tbl-cap: "On unseen 2023 data, the model ranks well (AUC 0.82) and catches 58% of leavers at the 0.15 cutoff"
 
 read_csv("results/test-results.csv") |>
   knitr::kable(digits = 3)
 
 ```
 
-**Test round.** On round 11 (2023), which the model never accessed, the AUC is 0.822 (vs. 0.767 in cross-validation). Notably, at the cutoff of 0.15 it flags 16.9% of young individuals and catches 58% of leavers (124/212). Flagged individuals are ~3.4 times more likely to be actual leavers compared to the average. 
+**Test round.** On round 11 (2023), which the model never saw during training, the AUC is 0.822 (vs. 0.767 in cross-validation). Notably, at the cutoff of 0.15, it flags 16.9% of young individuals and catches 58% of leavers (124/212). Flagged individuals are ~3.4 times more likely to be actual leavers compared to the average. 
 
 Interestingly, the test AUC is higher than the cross-validation AUC. This might be a result of the following:
 
-- the final model learned from all training rounds (rounds 5-10), more than just a single fold 
+- the final model learned from all training rounds (rounds 5-10), more than just a any single fold 
 
 - round 10 fold was harder, since parents' education was missing for whole countries
 
@@ -132,9 +135,9 @@ Interestingly, the test AUC is higher than the cross-validation AUC. This might 
 
 ![](figures/variable-importance.png)
 
-**What drives the predictions.** Although not the part of the primary question asked for this project, variable importance highlights interesting patterns. Parents' education is by far the strongest predictor (parents with a degree have a lower risk of becoming a leaver). Other notable predictive patterns are mother's job "unknown" (mostly not working at the age of 14) (= higher risk) and being a female (=lower risk).
+**What drives the predictions.** Although not part of the primary question for this project, variable importance highlights interesting patterns. Parents' education is by far the strongest predictor (individuals with parents who have a degree have a lower risk of becoming a leaver). Other notable predictive patterns are mother's job "unknown" (mostly mother not working when at age 14) (= higher risk) and being female (=lower risk).
 
-Nevertheless, these are only predictive patterns, and not causal effects. 
+However, these are only predictive patterns, and not causal effects. 
 
 ## Discussion And Limitations
 
