@@ -27,19 +27,35 @@ The EU wants to reduce the proportion of 18 to 24 year olds who left school earl
 ESS asks that data not be redistributed, so survey file is not on GitHub.
 
 1. Make a free account on [ESS Data Portal](https://www.europeansocialsurvey.org/data-portal) & log in.
-2. Open **Datafile Builder (Wizard)**. Choose rounds 5 to 11 and all countries, with variables that give the 40 columns listed below. Download as CSV.
-3. Name file `ESS_subset_data.csv` and put it in a folder called `data` inside project folder.
+ 2. Open **Datafile Builder (Wizard)**. Select rounds 5 to 11 and all countries, select 27 variables.* Download survey dataset as `.csv` file.
+3. Rename the survey file as `ESS_subset_data.csv` and save it in a folder called `data` inside project folder.
 
-File should have these 40 columns:
-
+*File should have 40 variables in total, in which 27 of them should be selected manually from the following categories.
+- First 13 as below will be included in the dataset by default, which identify file, round, person & country, and hold weights & sample design
 ```
-name essround edition proddate idno cntry dweight pspwght pweight anweight
-prob stratum psu blgetmg brncntr ctzcntr facntr health mocntr hhmmb gndr
-agea domicil edctn eduyrs eisced eiscedf eiscedm emprf14 emprm14 hincfel
-hinctnta mnactic occf14b occm14b pdwrk region regunit inwyys mode
+name essround edition proddate idno cntry dweight pspwght pweight anweight prob stratum psu
 ```
-
-First 13 identify file, round, person & country, and hold weights & sample design. Our file has 351,023 rows. Editions: ESS5 3.6, ESS6 2.7, ESS7 2.3, ESS8 2.3, ESS9 3.3, ESS10 3.3 (self-completion file 3.2), ESS11 4.2.
+- Select below 3 under "**Gender, age and household composition**"
+```
+hhmmb gndr agea
+```
+- Select below 6 under "**Subjective well-being, social exclusion; religion; perceived discrimination; national and ethnic identity**":
+```
+blgetmg brncntr ctzcntr facntr health mocntr
+```
+- Select below 14 under "**Socio-demographic profile, including: type of area, education and occupation, union membership, income, marital status**"
+```
+domicil edctn eduyrs eisced eiscedf eiscedm emprf14 emprm14 hincfel hinctnta mnactic occf14b occm14b pdwrk
+```
+- Select below 2 under "**Region**"
+```
+region regunit
+```
+- Select below 2 under "**Administrative variables; interview time, administration of split ballot**"
+```
+inwyys mode
+```
+Our file has 351,023 rows. Editions: ESS5 3.6, ESS6 2.7, ESS7 2.3, ESS8 2.3, ESS9 3.3, ESS10 3.3 (self-completion file 3.2), ESS11 4.2.
 
 ## How To Run
 
@@ -69,7 +85,7 @@ Models page comes before charts page because map of model errors uses its result
 
 | File | What It Is |
 |---|---|
-| `index.qmd` | Paper: question, data, descriptive results, methods, results, discussion |
+| `index.qmd` | Research paper: question, data, descriptive results, methods, results, discussion |
 | `01-data-prep.qmd` | Data preparation: reads survey file, adds youth unemployment, builds early leaver column, saves clean file |
 | `02-maps.qmd` | Charts & maps: early leaving over time, by country, by father's education & by gender; comparison with official rates; map of model errors |
 | `03-models.qmd` | Models: elastic net, k-nearest neighbors & decision tree, tuned on time-ordered folds, tested on round 11 |
