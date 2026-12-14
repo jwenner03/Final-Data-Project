@@ -107,7 +107,7 @@ read_csv("results/threshold-table.csv") |>
 
 ```
 
-**Threshold.** Choosing a cutoff highlights a trade-off: a lower cutoff leads to a higher recall score and share of flagged individuals, but also lower precision. We use 0.15, which flags 18% and catches 55% of leavers in cross-validation. This is a policy decision: at 0.15, the number of flagged individuals remains manageable for schools and the administration. 
+**Threshold.** Choosing a cutoff highlights a trade-off: a lower cutoff leads to a higher recall score and share of flagged individuals, but also lower precision. We use 0.15, which flags 18% and catches 55% of leavers in cross-validation. This is a policy decision: at 0.15, the number of flagged individuals remains manageable for schools and the administration (table 1). 
 
 ```{r}
 #| label: tbl-test
@@ -119,7 +119,7 @@ read_csv("results/test-results.csv") |>
 
 ```
 
-**Test round.** On round 11 (2023), which the model never saw during training, the AUC is 0.822 (vs. 0.767 in cross-validation). Notably, at the cutoff of 0.15, it flags 16.9% of young individuals and catches 58% of leavers (124/212). Flagged individuals are ~3.4 times more likely to be actual leavers compared to the average. 
+**Test round.** On round 11 (2023), which the model never saw during training, the AUC is 0.822 (vs. 0.767 in cross-validation). Notably, at the cutoff of 0.15, it flags 16.9% of young individuals and catches 58% of leavers (124/212). Flagged individuals are ~3.4 times more likely to be actual leavers compared to the average (table 2).
 
 Interestingly, the test AUC is higher than the cross-validation AUC. This might be a result of the following:
 

@@ -2325,7 +2325,7 @@ Table 1: Lower cutoffs catch more leavers but flag far more young people (cross
 </figure>
 </div>
 </div>
-<p><strong>Threshold.</strong> Choosing a cutoff highlights a trade-off: a lower cutoff leads to a higher recall score and share of flagged individuals, but also lower precision. We use 0.15, which flags 18% and catches 55% of leavers in cross-validation. This is a policy decision: at 0.15, the number of flagged individuals remains manageable for schools and the administration.</p>
+<p><strong>Threshold.</strong> Choosing a cutoff highlights a trade-off: a lower cutoff leads to a higher recall score and share of flagged individuals, but also lower precision. We use 0.15, which flags 18% and catches 55% of leavers in cross-validation. This is a policy decision: at 0.15, the number of flagged individuals remains manageable for schools and the administration (table 1).</p>
 <div class="cell">
 <div id="tbl-test" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -2359,7 +2359,7 @@ Table 2: On unseen 2023 data, the model ranks well (AUC 0.82) and catches 58% o
 </figure>
 </div>
 </div>
-<p><strong>Test round.</strong> On round 11 (2023), which the model never saw during training, the AUC is 0.822 (vs. 0.767 in cross-validation). Notably, at the cutoff of 0.15, it flags 16.9% of young individuals and catches 58% of leavers (124/212). Flagged individuals are ~3.4 times more likely to be actual leavers compared to the average.</p>
+<p><strong>Test round.</strong> On round 11 (2023), which the model never saw during training, the AUC is 0.822 (vs. 0.767 in cross-validation). Notably, at the cutoff of 0.15, it flags 16.9% of young individuals and catches 58% of leavers (124/212). Flagged individuals are ~3.4 times more likely to be actual leavers compared to the average (table 2).</p>
 <p>Interestingly, the test AUC is higher than the cross-validation AUC. This might be a result of the following:</p>
 <ul>
 <li><p>the final model learned from all training rounds (rounds 5-10), more than just a any single fold</p></li>
