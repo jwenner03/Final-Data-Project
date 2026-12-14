@@ -36,12 +36,12 @@ ess <- read_csv("data/ESS_subset_data.csv")
 dim(ess)
 ```
 
-An individual aged 18-24 who has completed no more than lower secondary education (that is, up to completion of lower secondary, around age 15) and is not currently studying or undergoing further training counts as an 'early leaver' for EU purposes. Hence restrict to 18 to 24 year olds. And to EU member states, since it is they who have set themselves the goal of less than 9% of young people being early leavers by 2030. All member states except Luxembourg, Malta and Romania, that is, 24 countries. There are 22,360 observations.
+An individual aged 18-24 who has completed no more than lower secondary education (that is, up to completion of lower secondary, around age 15) and is not currently studying or undergoing further training counts as an 'early leaver' for EU purposes. Hence restrict to 18 to 24 years old. And to EU member states, since it is they who have set themselves the goal of less than 9% of young people being early leavers by 2030. All member states except Luxembourg, Malta and Romania, that is, 24 countries. There are 22,360 observations.
 
 ```{r}
 #| label: filtering-young-eu
 
-# Saving EU-27 country codes (Eurostat uses EL for Greece, ESS uses GR)
+# Saving EU-27 country codes (map the country code for Greece in Eurostat, as Eurostat uses EL while ESS uses GR)
 eu27 <- eu_countries$code
 eu27[eu27 == "EL"] <- "GR"
 
@@ -55,7 +55,7 @@ nrow(ess_young)
 n_distinct(ess_young$cntry)
 ```
 
-Add a year for each observation, so as to be able to add the appropriate youth unemployment rate. The actual year of interview is not recorded for any individuals in rounds 10 and 11, 191 individuals in round 5, 3 in round 8. Assign the "reference" year for the relevant round, 2010, 2016, 2021, 2023. Interviews for round 10 took place between September 2020 and August 2022, so 2021 is approximately mid-way; round 11 is designated 2023/24. All other individuals are allocated the year of interview.
+Add a year for each observation, so as to be able to map with the corresponding youth unemployment rate. We learned that the actual year of interview is not recorded for 3 individuals in round 8, for 191 individuals in round 5, and for any individuals in rounds 10 and 11. Therefore, we assigned the "reference" year to the relevant rounds: 2010, 2016, 2021, and 2023. Interviews for round 10 took place between September 2020 and August 2022, so we assign 2021 as mid-way reference year; round 11 is designated 2023/24, so we assign 2023 as reference year. All other individuals are allocated to the year of interview.
 
 ```{r}
 #| label: assigning-years
@@ -85,7 +85,7 @@ sum(is.na(ess_young$year))
 
 ## Eurostat Data
 
-Obtain from Eurostat, the EU's central statistics office, annual unemployment rates. Select only rates for 15-24 year olds. Nothing is output as there are appropriate checks at the start of the next section.
+Obtain from Eurostat, the EU's central statistics office, annual unemployment rates. Select only rates for 15-24 years old. Nothing is output as there are appropriate checks at the start of the next section.
 
 ```{r}
 #| label: loading-unemployment
@@ -128,7 +128,7 @@ sum(is.na(data_joined$youth_unemp))
 
 ## Early Leaver Column
 
-Construct variable to be used as response in all subsequent models: 1 if an early leaver, 0 otherwise, NA if there is no information. Broadly equivalent to the standard definition, except i) it refers to being in education in the last 7 days compared with 4 weeks, and ii) excludes education paid for by an employer, whereas all education and training is included officially, so that some on an apprenticeship may be deemed an early leaver.
+Construct classification variable to be used as response in all subsequent models: 1 if an early leaver, 0 otherwise, NA if there is no information. Broadly equivalent to the standard definition, except i) it refers to being in education in the last 7 days compared with 4 weeks, and ii) excludes education paid for by an employer, whereas all education and training is included officially, so that some on an apprenticeship may be deemed an early leaver.
 
 ```{r}
 #| label: creating-early-leaver
@@ -156,7 +156,7 @@ A number of possible responses to questions, such as refusal, don't know and no 
 
 However "don't know" is retained as a valid response to the 2 questions on parents' highest level of education, answered so by 1,518 about their father and 801 about their mother. Variables are therefore created taking value 1 for these responses, and the response itself changed to NA as for all others. See charts page for proportion of early leavers (18% compared with 10.9% overall).
 
-Code 66 = not applicable, is used for the occupations of parents, generally where the parent was not in work, was deceased or was absent when the individual was 14. All this can be inferred from variables asking about each parent's employment status at that time.
+Code 66 = not applicable, which is used for the occupations of parents, generally where the parent was not in work, was deceased or was absent when the individual was 14. All this can be inferred from variables asking about each parent's employment status at that time.
 
 ```{r}
 #| label: flagging-dont-know
@@ -285,7 +285,7 @@ nrow(data_clean)
 
 ## Saving Clean Data
 
-Write out to one data file. Make it rds format to retain variables as factors; writing out to csv would revert them to characters. To be read in at start of charts and models pages. (Also should not be on GitHub.)
+Write out to one data file. Make it `.rds` format to retain variables as factors (writing out to `.csv` would revert them to characters). To be read in at start of charts and models pages. (Saved in `/data` and will not be committed to Github repository)
 
 ```{r}
 #| label: saving-clean-data
@@ -301,27 +301,27 @@ file.exists("data/ess_clean.rds")
 
 Columns of clean file that charts & models use.
 
-| Column | Meaning |
-|:--|:--|
-| `cntry` | Country |
-| `essround` | Survey round (5 to 11) |
-| `year` | Year used for unemployment rate: interview year, or reference year for round |
-| `round_year` | Reference year for round |
-| `agea` | Age |
-| `gndr` | Gender |
-| `eisced` | Highest level of education |
-| `edctn` | In education in last 7 days (1 = yes) |
-| `early_leaver` | Outcome: 1 = early leaver, 0 = not |
-| `eiscedf`, `eiscedm` | Father's, mother's highest level of education |
-| `father_edu_dont_know`, `mother_edu_dont_know` | 1 = answered "don't know" about that parent's education |
-| `emprf14`, `emprm14` | Father's, mother's work status when person was 14 |
-| `occf14b`, `occm14b` | Father's, mother's occupation when person was 14 |
-| `brncntr` | Born in country |
-| `facntr`, `mocntr` | Father, mother born in country |
-| `youth_unemp` | Youth unemployment rate in country & year (Eurostat) |
-| `anweight` | Survey weight |
+| Column                                         | Meaning                                                                      |
+|:-----------------------------------|:-----------------------------------|
+| `cntry`                                        | Country                                                                      |
+| `essround`                                     | Survey round (5 to 11)                                                       |
+| `year`                                         | Year used for unemployment rate: interview year, or reference year for round |
+| `round_year`                                   | Reference year for round                                                     |
+| `agea`                                         | Age                                                                          |
+| `gndr`                                         | Gender                                                                       |
+| `eisced`                                       | Highest level of education                                                   |
+| `edctn`                                        | In education in last 7 days (1 = yes)                                        |
+| `early_leaver`                                 | Outcome: 1 = early leaver, 0 = not                                           |
+| `eiscedf`, `eiscedm`                           | Father's, mother's highest level of education                                |
+| `father_edu_dont_know`, `mother_edu_dont_know` | 1 = answered "don't know" about that parent's education                      |
+| `emprf14`, `emprm14`                           | Father's, mother's work status when person was 14                            |
+| `occf14b`, `occm14b`                           | Father's, mother's occupation when person was 14                             |
+| `brncntr`                                      | Born in country                                                              |
+| `facntr`, `mocntr`                             | Father, mother born in country                                               |
+| `youth_unemp`                                  | Youth unemployment rate in country & year (Eurostat)                         |
+| `anweight`                                     | Survey weight                                                                |
 
-## Checks
+## Final Checks
 
 Produce some features. First table gives counts and counts of early leavers by round; second gives count of NAs by column; third gives percent of NAs, for variables entering the models only. As many as 26% lack information on mother's occupation, 15% on father's education; 43% lack at least one.
 
