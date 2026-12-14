@@ -30,28 +30,28 @@ ESS asks that data not be redistributed, so survey file is not on GitHub.
 2. Open **Datafile Builder (Wizard)**. Choose rounds 5 to 11 and all countries, with variables that give the 40 columns listed below. Download as CSV.
 3. Name file `ESS_subset_data.csv` and put it in a folder called `data` inside project folder.
 
-File should have these 40 variables from below, and 27 of them should be selected manually from the following categories.
-- First 13 identify file, round, person & country, and hold weights & sample design (already included in dataset by default):
+File should have 40 variables, and 27 of them should be selected manually from the following categories.
+- First 13 as below will be included in the dataset by default:
 ```
 name essround edition proddate idno cntry dweight pspwght pweight anweight prob stratum psu
 ```
-- Select 3 under "Gender, age and household composition"
+- Select below 3 under "**Gender, age and household composition**"
 ```
 hhmmb gndr agea
 ```
-- Select 6 under "Subjective well-being, social exclusion; religion; perceived discrimination; national and ethnic identity":
+- Select below 6 under "**Subjective well-being, social exclusion; religion; perceived discrimination; national and ethnic identity**":
 ```
 blgetmg brncntr ctzcntr facntr health mocntr
 ```
-- Select 14 under "Socio-demographic profile, including: type of area, education and occupation, union membership, income, marital status":
+- Select below 14 under "**Socio-demographic profile, including: type of area, education and occupation, union membership, income, marital status**":
 ```
 domicil edctn eduyrs eisced eiscedf eiscedm emprf14 emprm14 hincfel hinctnta mnactic occf14b occm14b pdwrk
 ```
-- Select 2 under "Region":
+- Select below 2 under "**Region**":
 ```
 region regunit
 ```
-- Select 2 under "Administrative variables; interview time, administration of split ballot":
+- Select below 2 under "**Administrative variables; interview time, administration of split ballot**":
 ```
 inwyys mode
 ```
@@ -85,7 +85,7 @@ Models page comes before charts page because map of model errors uses its result
 
 | File | What It Is |
 |---|---|
-| `index.qmd` | Paper: question, data, descriptive results, methods, results, discussion |
+| `index.qmd` | Research paper: question, data, descriptive results, methods, results, discussion |
 | `01-data-prep.qmd` | Data preparation: reads survey file, adds youth unemployment, builds early leaver column, saves clean file |
 | `02-maps.qmd` | Charts & maps: early leaving over time, by country, by father's education & by gender; comparison with official rates; map of model errors |
 | `03-models.qmd` | Models: elastic net, k-nearest neighbors & decision tree, tuned on time-ordered folds, tested on round 11 |
