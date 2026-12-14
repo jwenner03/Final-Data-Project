@@ -11,9 +11,9 @@ execute:
   message: false
 ---
 
-This page builds and compares models that predict 18-24 year old early school leavers, based on European Social Survey Data (ESS) about their family background. In doing so we compare three models (logistic regression with elastic net, K-nearest neighbors, and a decision tree) with a simple baseline model that gives every observation the same risk (AUC = 0.5). 
-Crucially, to mimic predicting the future with the final model, the models learn from rounds 5-10 of the ESS (19,454 observations, 9,2% leavers) in time order and are ultimately tested once on round 11 of the ESS (2,768 observations, 7.7% leavers).
-Tables are saved to `results/` and chart to `figures/` and displayed on the main page, whereas the `results/test-by-country.csv` are what the error map is built from on the main page.
+This page builds and compares models that predict 18-24-year-old early school leavers, based on the European Social Survey Data (ESS) about their family background. For this, we compare three models (logistic regression with elastic net, K-nearest neighbors, and a decision tree) against a baseline model that assigns every observation the same risk (AUC = 0.5). 
+Crucially, to mimic predicting the future with the final model, the models learn from rounds 5-10 of the ESS (19,454 observations, 9.2% leavers) in time order and are, as a last step, tested once on round 11 of the ESS (2,768 observations, 7.7% leavers).
+Tables are saved to `results/` and charts to `figures/`. They are displayed in the [report](index.html) and `results/test-by-country.csv` contains the error map data.
 
 ## Setup
 
@@ -32,8 +32,8 @@ data_clean <- read_rds("data/ess_clean.rds")
 
 ## Model Data
 
-We keep only the outcome, the predictors, survey rounds (used for splitting) and the survey weights. 
-Importantly, for this research predictors are limited to the parents education and job, gender, where the person and their parents where born, and national youth unemployment, since these are fixed before someone becomes an early leaver. The person's own education and current activity are not included, as they are part of the predicted variable and would result in leakage; income and employment are excluded since they could be a result of leaving school and not a cause. The outcome is set as a factor with '1' first so that tidymodels treats the first level as the event (= early leavers) The weight 'anweight' is marked as a case weight so that the models avoid over- or under-representation, and that each person is counted the way the ESS intends. 
+We keep only the outcome, the predictors, survey rounds (used for splitting), and the survey weights. 
+Importantly, for this research predictors are limited to the parents' education and job, gender, where the person and their parents were born, and national youth unemployment, since these are fixed before someone becomes an early leaver. The individual's education and current activity are not included, as they are part of the predicted variable and would result in leakage. Moreover, income and employment are excluded, since they could be an outcome of leaving school early and not a cause. The outcome is set as a factor with '1' as the first level so that `tidymodels` treats it as the event (= early leavers). The weight `anweight` is marked as a case weight so that the models avoid over- or under-representation, and that each person is counted the way the ESS initially intended. 
 
 ```{r}
 #| label: preparing-model-data
@@ -57,7 +57,7 @@ model_data <- data_clean |>
 
 ## Training & Test Data
 
-We split that data by ESS Rounds instead of randomly. Thus, the models learn from Rounds 5-10 (2010-2021, 19,454 observations, 9.2% leavers) and are tested once with the final model on Round 11 (2023, 2,768 observations, 7.7% leavers). This is done to prevent the model from training from later (future) data. In turn, a random split could result in test scores that are too optimistic, since the model already has seen the testing data. 
+In this context, we split the data by ESS rounds, not randomly. The models learn from rounds 5-10 (2010-2021, 19,454 observations, 9.2% leavers) and are tested once using the final model on round 11 (2023, 2,768 observations, 7.7% leavers), to mimic predicting the next round from the past ones. This is to prevent the model from training on later (future) data. If ignored, a random split could result in test scores that are too optimistic. 
 
 ```{r}
 #| label: splitting-by-round
@@ -87,7 +87,7 @@ data_test |>
 ## Time-based Cross-validation
 
 To choose settings without touching the test round, we validate in time order. Here, each fold trains on earlier rounds and checks on the next round: 5-7 -> 8, 5-8 -> 9, 5-9 -> 10. Thus, each fold gives three validation rounds, each fold fitting a fresh model.
-We decided to start with rounds 5-7 to make sure there is enough training data within each of the folds, which would not have been achieved with only rounds 5-6. 
+We decided to start with rounds 5-7 to make sure there is enough training data within each of the folds, especially in the first, which would not have been achieved when only using rounds 5-6. 
 
 ```{r}
 #| label: making-time-folds
@@ -116,9 +116,11 @@ time_folds
 ## Recipe
 
 The recipe prepares the data in the same way in each of the three folds.
-It turns missing answers on parent education and job, into the "unknown" level, instead of dropping them, as whole countries are missing these in round 10.
+It turns missing answers on parent education and job into an "unknown" level, instead of dropping them, as whole countries are missing responses for these in round 10.
 Missing numbers are filled with the median imputation, which creates a safety net, specifically for youth unemployment.
-It also turns categorical variables into dummies, and drops columns that have only one single value across all observations. Finally, it normalizes the scale of all predictor variables, which is needed for KNN and the elastic net penalty. The round variable is simply kept as an ID, to be able to split the data. Doing this inside the recipe makes sure that each step is learned from the training rounds only.
+The recipe also turns categorical variables into dummies and drops columns that have only one single value across all observations. 
+Finally, it normalizes the scale of all predictor variables, which is needed for KNN and the elastic net penalty. The round variable is simply kept as an ID, to be able to split the data accordingly. 
+Doing these steps inside the recipe ensures that each step is learned from the training rounds only.
 
 ```{r}
 #| label: building-recipe
@@ -148,10 +150,10 @@ ess_recipe |>
 
 ## Model Creation and Workflows
 
-We compare three models:
+Throughout this project, we compare three models:
 A logistic elastic net, since the outcome is yes/no (a probability of being an early leaver) and the penalty shrinks weak predictors.
-KNN, which predicts from the most similar people and assumes no straight-line pattern. However, this model does not work together with case weights, which is a limitation in this context. 
-A decision tree, which splits individuals into groups with yes/no rules.
+KNN, which predicts from the most similar people and assumes no straight-line pattern. However, the used `kknn` engine does not support the use of case weights, which is a limitation. 
+A decision tree splits individuals into groups with yes/no rules.
 A null model is the baseline, as it assigns everyone the same risk. It is therefore the bar the other models must beat.
 Each model is combined with the recipe in a workflow, which ensures that the same preparation is applied every single time.
 
@@ -233,10 +235,10 @@ null_wf
 
 ## Tuning on Time-Based Folds
 
-To successfully tune the model, we try several values on the three time folds and pick the one with the highest AUC score. 
-For the elastic net we try 25 combinations with penalty and mixture (5 levels each).
-For the KNN we initially tried 10 to 200 neighbors, but extended the grid to 500 since the best value kept landing on the edge of it. We then stopped at 500, as the extra gains (~0.002) were smaller than the standard error (~0.005).
-For the tree we use 3 levels for each of its three settings, resulting in 27 combinations, which gives a similar search size to the elastic net.
+As each model has settings it cannot learn by itself, we try several values on the three time folds and ultimately pick the one with the highest AUC score. AUC is used as it measures how well the model ranks leavers over non-leavers, instead of using accuracy, which becomes easily misleading with a rare outcome, as in this context, since predicting that nobody leaves will give it an accuracy of about 91%. 
+For the elastic net, we try 25 combinations of penalty and mixture (5 levels each).
+For the KNN, we initially tried 10 to 200 neighbors, but extended the grid to 500 since the best value kept landing on the edge. We then stopped at 500, as the extra gains (~0.002) were becoming smaller than the standard error (~0.005).
+For the decision tree, we use 3 levels for each of its three settings, resulting in 27 combinations, which gives a similar search size to the elastic net.
 We set a seed so that the results are reproducible and save the predictions to later decide on the specific threshold.
 
 ```{r}
@@ -339,8 +341,8 @@ collect_metrics(null_res)
 
 ## Model Comparison
 
-Comparing the cross-validated AUC scores of all models, the elastic net has scored the highest (0.767), while KNN (0.745) and the tree (0.688) trail behind, and the baseline scores 0.5, as expected. The gap between the elastic net and KNN is about 4 times the standard error, so the difference is unlikely to be attributed to just noise. Elastic net's best settings are a penalty of 1e-10 and a mixture of 0.25, which is almost no penalty at all. Thus shrinking the predictors did not help much in this context. 
-We therefore use the elastic net as our final model.
+Comparing the cross-validated AUC scores of all models, the elastic net has scored the highest (0.767), while KNN (0.745) and the tree (0.688) trail behind, and the baseline scores 0.5, as expected. The gap between the elastic net and KNN is about 4 times the standard error, so the difference is unlikely to be attributed to just noise. Elastic net's best settings include a penalty of 1e-10 and a mixture of 0.25, which is almost no penalty. Thus, shrinking the predictors did not help much. 
+Therefore, we use the elastic net as our final model.
 
 ### Table
 
@@ -412,10 +414,10 @@ ggsave("figures/model-comparison.png", comparison_plot, width = 8, height = 5)
 
 ## Threshold Choice
 
-The model itself gives each individual only a probability, so we need to introduce a cutoff to flag young individuals for early support. The default setting of 0.5 would flag almost no one, because only ~9% are leavers, so only very few people ever reach a 50% risk.
-By using the cross-validation predictions, we compare cutoffs from 0.05 to 0.5 as shown in the table. 
-We choose 0.15 as our cutoff. It flags 18% of young individuals and catches 55% of early leavers (recall), with a precision of 0.24, compared to 0.09 when picking randomly. 
-The specific number is a policy decision, as a lower cutoff catches more leavers, but flags many more individuals, which might result in an administrative overload. At a cutoff of 0.15 this number stays more manageable for schools and administrations. 
+The model gives each individual a probability of being an early leaver. Therefore, we need to introduce a cutoff to flag young individuals for early support. The default setting of 0.5 would flag almost no one, because only ~9% are leavers, so only very few people ever reach a 50% risk.
+By using the cross-validation predictions, we compare cutoffs from 0.05 to 0.5 as highlighted in the table. 
+Based on the results shown in the table, we choose 0.15 as our cutoff. It flags 18% of young individuals and catches 55% of early leavers (recall), with a precision of 0.24, compared to 0.09 when picking randomly. 
+The specific cutoff number is a policy decision, as a lower cutoff catches more leavers, but flags many more individuals, which might result in an administrative overload. At a cutoff of 0.15, this number would stay more manageable for schools and administrations. 
 
 The full table is shown below. 
 
@@ -428,7 +430,7 @@ best_enet <- select_best(enet_res, metric = "roc_auc")
 # Retrieving saved predictions from the three validation rounds
 enet_cv_preds <- collect_predictions(enet_res, parameters = best_enet)
 
-# Create a function that flags everyone above a cutoff and compute the share of flagged individuals, the precision and recall
+# Creating a function that flags everyone above a cutoff and compute the share of flagged individuals, the precision and recall
 check_threshold <- function(cutoff) {
   enet_cv_preds |>
     mutate(.pred_class = factor(if_else(.pred_1 >= cutoff, 1, 0), levels = c(1, 0))) |>
@@ -457,13 +459,13 @@ write_csv(threshold_table, "results/threshold-table.csv")
 
 ## Final Model and Test on Round 11 
 
-Before testing the model once on our testing data from round 11, we refit it with the elastic net's best settings on training data (round 5-10). On the test round the AUC is 0.822 (cross-validation = 0.767).
-At the chosen 0.15 cutoff it flags 16.9% of young individuals with a precision of 0.266 against 0.077 at random (~3.4 times better). Recall stands at 0.585, about 124 out of 212 leavers within the testing data.
+Before testing the model once on our testing data from round 11, we refit it with the elastic net's best settings on training data (rounds 5-10). When applied to the test round, the AUC is 0.822 (cross-validation = 0.767).
+At the chosen 0.15 cutoff, it flags 16.9% of young individuals with a precision of 0.266 against 0.077 at random (~3.4 times better). Recall stands at 0.585, about 124 out of 212 leavers within the testing data.
 The higher test AUC compared to the cross-validation might be a result of the following:
 
-- the final model learned from all training rounds (rounds 5-10), more than just a single fold 
+- the final model learned from all training rounds (rounds 5-10), more than just a any single fold 
 
-- round 10 fold was harder, since parents' education was missing for whole countries
+- the round 10 fold was harder, since parents' education was missing for whole countries
 
 - chance, due to only 212 leavers in the testing data.
 
@@ -514,9 +516,9 @@ write_csv(test_results, "results/test-results.csv")
 
 ## Variable Importance
 
-Since the elastic net beats the established baseline, we can examine which predictors matter the most. 
-Importantly, as we normalized all predictors in an earlier step, importance is the absolute size of each coefficient. In this case the signs are reversed, meaning a positive coefficient indicates a lower risk and predicts the event of not being a leaver. 
-The results show that parents' education is the strongest predictor (= parents with a degree mean lower risk). Other important predictors include being a female (= lower risk) and mother's job "unknown" (mainly mother not working at age 14) (= higher risk). 
+Since the elastic net beats the baseline model, we can examine which predictors matter the most. 
+Importantly, as we normalized all predictors in an earlier step, importance is the absolute size of each coefficient. In this case, the signs are reversed, meaning a positive coefficient indicates a lower risk and predicts the event of not being a leaver. 
+The results show that parents' education is the strongest predictor (= parents with a degree mean lower risk). Other important predictors include being female (= lower risk) and mother's job "unknown" (mainly mother not working when at age 14) (= higher risk). 
 
 These results are not causal effects, but rather predictive patterns.
 
@@ -562,9 +564,9 @@ ggsave("figures/variable-importance.png", importance_plot, width = 8, height = 5
 
 To identify where the model performed better or worse, we look at the actual early-leaver rates and compare them to the predicted rates by country in round 11 (weighted).
 A negative error value (= predicted - actual) means that the model underestimated the rates.
-Predictions are mainly squeezed toward the center; high-rate countries (AT, HU, DE) are underestimated, and low-rate countries (IE, SI, SK) are overestimated. Likely causes might include models has almost no country information besides youth employment (therefore not capturing other reasons why rates differ) and that in AT, DE and HU, apprenticeships may be counted as early leavers. Moreover, a few countries have smaller sample sizes, which can distort their results in both directions (CY [29], SK [43]). 
+The results indicate that predictions are mainly squeezed toward the center; high-rate countries (AT, HU, DE) are underestimated, and low-rate countries (IE, SI, SK) are overestimated. Likely causes for these outcomes might include models having almost no country information besides youth unemployment (therefore not capturing other reasons why rates differ) and that in AT, DE and HU, apprenticeships may be counted as early leavers. Moreover, a few countries have smaller sample sizes, which can distort their results in both directions (CY [29], SK [43]). 
 
-This table with its results is used for the error map. 
+This table and its results are used for the [error map](index.html). 
 
 ```{r}
 #| label: test-by-country-set-up
