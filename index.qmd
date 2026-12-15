@@ -27,13 +27,13 @@ Beyond predicting current early-leaver status, we also explore how a probability
 
 **Outcome.** Early leaver, 18-24 year old, maximum attainment lower secondary, not in education in previous 7 days. Approximately 1 in 9 (10.9%, using weights) over rounds 5-10. Differs slightly from standard definition in that it relates to previous 7 days and excludes education paid for by an employer, so may include some on an apprenticeship.
 
-**Predictors.** A range of characteristics of the individual, their parents and their country of residence, all measured prior to (or independent of) the individual's education. These are: parents' educational attainment and response "don't know" for each; mother's and father's employment status and occupation at age 14; sex; born in country of residence (self and both parents); and youth unemployment rate, by country and year, from Eurostat. Variables directly relating to level of study and current activity have thus been excluded. Country was not included as a covariate.
+**Predictors.** A range of characteristics of the individual, their parents and their country of residence, all measured prior to (or independent of) the individual's education. These are: parents' educational attainment and response "don't know" for each; mother's and father's employment status and occupation at age 14; sex; born in country of residence (self and both parents); and youth unemployment rate, by country and year, from Eurostat (n.d.-b). Variables directly relating to level of study and current activity have thus been excluded. Country was not included as a covariate.
 
 **Training and test samples.** All observations from rounds 5-10 (n = 19,454) form the training set, and all from round 11 (n = 2,768) are used for testing. Descriptive figures and tables all refer to the training set, that is, rounds 5-10.
 
 **Caveats.** Some individuals on an apprenticeship may be included as early leavers. "Refuse to answer" and "don't know" responses have been classed as missing values. There is no information on parents' qualifications for the seven countries where round 10 was self-completed (online or on paper). A much higher proportion lack information on father's education in round 10 (45%) than round 11 (8%). The number of observations for some countries is very low (for example 104 for Latvia over rounds 5-10), so estimated percentages should be interpreted with care. 15 of the 24 countries appear in all 6 rounds used for training. None of these results would imply a causal relationship.
 
-Full steps are on the [Data Preparation page](01-data-prep.qmd).
+Full steps are on the [Data Preparation page](01-data-prep.html).
 
 ## 3. Descriptive Results and Maps
 
@@ -61,7 +61,7 @@ Full steps are on the [Data Preparation page](01-data-prep.qmd).
 
 **Youth unemployment.** Little association with rate of youth unemployment in country of residence (correlation 0.15).
 
-Code for all charts and maps is on the [Charts & Maps page](02-maps.qmd).
+Code for all charts and maps is on the [Charts & Maps page](02-maps.html).
 
 ## 4. Methodology
 
@@ -91,7 +91,7 @@ Additionally, a null model is used to serve as a baseline that assigns every ind
 
 -   decision tree: 3x3x3 = 27 combinations
 
-For the policy view, we also share precision and recall at the cutoff. The best-fitting elastic net penalty was 1e-10 (smallest in the grid at almost zero), so the final model is almost a plain logistic regression. A likely reason is that with around 19,000 and only about 50 predictors the risk of overfitting is small.
+For the policy view, we also share precision and recall at the cutoff. The best-fitting elastic net penalty was 1e-10 (smallest in the grid at almost zero), so the final model is almost a plain logistic regression. A likely reason is that with around 19,000 people and only about 50 predictors the risk of overfitting is small.
 
 ## 5. Final Outputs and Takeaways
 
@@ -127,7 +127,7 @@ read_csv("results/test-results.csv") |>
 
 Interestingly, the test AUC is higher than the cross-validation AUC. This might be a result of the following:
 
--   the final model learned from all training rounds (rounds 5-10), more than just a any single fold
+-   the final model learned from all training rounds (rounds 5-10), more than any single fold
 
 -   round 10 fold was harder, since parents' education was missing for whole countries
 
@@ -187,7 +187,7 @@ Future research could incorporate additional school-level and country-level char
 
 Overall, machine learning offers useful insights into early school leaving, but its practical value depends on reliable data, careful interpretation, and appropriate policy applications.
 
-## *References*
+## References
 
 Council of the European Union. (2021). *Council resolution on a strategic framework for European cooperation in education and training towards the European Education Area and beyond (2021–2030).* Official Journal of the European Union, C 66, 1–21. <https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32021G0226(01)>
 

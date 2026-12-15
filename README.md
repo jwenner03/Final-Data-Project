@@ -7,7 +7,7 @@ Fall 2026
 
 **Team:** Grayson Chen, Ana Nenadic, Jonas Noel Wenner
 
-**Website:** [WE NEED TO INSERT LINK HERE WHEN DONEZO]
+**Website:** [jwenner03.github.io/Final-Data-Project](https://jwenner03.github.io/Final-Data-Project/)
 
 ## Question
 
@@ -89,6 +89,7 @@ Models page comes before charts page because map of model errors uses its result
 | `01-data-prep.qmd` | Data preparation: reads survey file, adds youth unemployment, builds early leaver column, saves clean file |
 | `02-maps.qmd` | Charts & maps: early leaving over time, by country, by father's education & by gender; comparison with official rates; map of model errors |
 | `03-models.qmd` | Models: elastic net, k-nearest neighbors & decision tree, tuned on time-ordered folds, tested on round 11 |
+| `index.html`, `01-data-prep.html`, `02-maps.html`, `03-models.html` | Rendered pages that GitHub Pages shows as website |
 | `figures/` | Charts & maps saved by pages 02 & 03 |
 | `results/` | Tables saved by models page |
 | `project-proposal.qmd`, `project-proposal.pdf` | Team proposal (source & rendered) |
