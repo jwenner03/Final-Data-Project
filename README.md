@@ -93,6 +93,7 @@ Models page comes before charts page because map of model errors uses its result
 | `figures/` | Charts & maps saved by pages 02 & 03 |
 | `results/` | Tables saved by models page |
 | `project-proposal.qmd`, `project-proposal.pdf` | Team proposal (source & rendered) |
+| `Presentation.pptx` | Presentation slides for the project |
 | `final_data_project_prep.qmd` | First draft of data preparation, replaced by `01-data-prep.qmd` |
 | `03-models_files/` | Pictures kept from last render of models page |
 | `Final-Data-Project.Rproj` | RStudio project file |
