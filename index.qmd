@@ -1,5 +1,5 @@
 ---
-title: "Predicting Early School Leaving In The EU"
+title: "Predicting Early School Leaving in the EU"
 author: "Ana, Grayson, Jonas"
 format:
   html:
@@ -11,13 +11,19 @@ execute:
   message: false
 ---
 
-## Introduction And Research Question
+## 1. Introduction and Research Question
 
-*Grayson: text goes here.*
+Early school leaving remains an important challenge for education and employment policy in the European Union (EU). Young people who leave education with limited qualifications may face greater difficulties entering the labor market and pursuing further education. The EU has therefore set a target of reducing the proportion of early leavers to below 9% by 2030. (Council of the European Union, 2021) Early leavers are defined as individuals aged 18–24 who have completed no more than lower secondary education and are no longer participating in education or training. (Eurostat, n.d.-a)
 
-## Data
+Our main research question is: ***"To what extent can machine learning models identify early school leavers in the EU using individual characteristics, family background, and national youth unemployment rates?"***
 
-**Source.** European Social Survey (ESS), rounds 5 to 11 (2010 to 2023) for 18-24 year old residents of EU Member States. 22,360 observations; 138 lack information on level of education and are omitted, leaving 22,222. All member states except Luxembourg, Malta and Romania.
+We use data from the European Social Survey (ESS) and Eurostat to examine patterns of early school leaving across countries, years, and demographic groups. We then compare three machine learning models: elastic net logistic regression, k-nearest neighbors (KNN), and decision trees. The models are trained on ESS rounds 5–10 (surveys from 2010–2021) and evaluated on round 11 (2023).
+
+Beyond predicting current early-leaver status, we also explore how a probability cutoff can flag individuals who may benefit from educational support. We evaluate the trade-off between identifying more early leavers and keeping the number of flagged individuals manageable.
+
+## 2. Data Overview
+
+**Source.** European Social Survey, rounds 5 to 11 (2010 to 2023) for 18-24 year old residents of EU Member States. (ESS ERIC, n.d.) 22,360 observations; 138 lack information on level of education and are omitted, leaving 22,222. All member states except Luxembourg, Malta and Romania.
 
 **Outcome.** Early leaver, 18-24 year old, maximum attainment lower secondary, not in education in previous 7 days. Approximately 1 in 9 (10.9%, using weights) over rounds 5-10. Differs slightly from standard definition in that it relates to previous 7 days and excludes education paid for by an employer, so may include some on an apprenticeship.
 
@@ -29,7 +35,7 @@ execute:
 
 Full steps are on the [Data Preparation page](01-data-prep.qmd).
 
-## Descriptive Results And Maps
+## 3. Descriptive Results and Maps
 
 **Weights.** Applying standard weights, 10.9% can be classed as early leavers, compared to 9.2% unweighted. All subsequent calculations use the weights.
 
@@ -51,45 +57,43 @@ Full steps are on the [Data Preparation page](01-data-prep.qmd).
 
 ![](figures/map-survey-official.png)
 
-**Comparison with map based on Eurostat data.** Very similar (correlation 0.78) with average gap about 2.5 percentage points. Again, Spain has the highest rate and Portugal one of the highest. All the largest differences of around 6 percentage points are higher using ESS data: Latvia, Austria, Belgium.
+**Comparison with map based on Eurostat data.** Very similar (correlation 0.78) with average gap about 2.5 percentage points. (Eurostat, n.d.-a) Again, Spain has the highest rate and Portugal one of the highest. All the largest differences of around 6 percentage points are higher using ESS data: Latvia, Austria, Belgium.
 
 **Youth unemployment.** Little association with rate of youth unemployment in country of residence (correlation 0.15).
 
 Code for all charts and maps is on the [Charts & Maps page](02-maps.qmd).
 
-## Methods
+## 4. Methodology
 
 **Approach.** We treat early school leaving as a classification problem. This means that for each young individual, the model predicts the probability of being an early leaver, using family background and national youth unemployment data. The goal is to predict and to flag who might be at risk and not to explain its causes.
 
 **Models.** Three models are being compared, that all learn in different ways:
 
-- linear with penalty (logistic elastic net); logistic, as the outcome is yes/no and provides probabilities
+-   linear with penalty (logistic elastic net); logistic, as the outcome is yes/no and provides probabilities
 
-- based on similar people (distance) (K-nearest neighbor)
+-   based on similar people (distance) (K-nearest neighbor)
 
-- based on yes/no rules (decision tree)
+-   based on yes/no rules (decision tree)
 
 Additionally, a null model is used to serve as a baseline that assigns every individual the same average risk (AUC = 0.5). Details of each model are on the [Models page](03-models.html).
 
 **Validation.** We train on rounds 5-10 and test once on round 11 to simulate predicting the following survey round. To choose the best settings for the models, we use the expanding-window cross-validation method by round (5-7 -\> 8, 5-8 -\> 9, 5-9 -\> 10), instead of random folds, so that the model cannot see the future (leakage).
 
-**Preprocessing & missing data.** Rather than fully dropping individuals with incomplete answers, we transform and keep them as an "unknown" category, since missingness is not random. For instance, in round 10, several countries lack parents' education, which, if dropped, would result in removing whole countries. Further steps include median imputation for missing numbers, dummies for categorical variables, and scale normalization (required for KNN and the elastic net penalty). 
-Crucially, all steps are learned within each training fold, which prevents leakage.
+**Pre-processing & missing data.** Rather than fully dropping individuals with incomplete answers, we transform and keep them as an "unknown" category, since missingness is not random. For instance, in round 10, several countries lack parents' education, which, if dropped, would result in removing whole countries. Further steps include median imputation for missing numbers, dummies for categorical variables, and scale normalization (required for KNN and the elastic net penalty). Crucially, all steps are learned within each training fold, which prevents leakage.
 
 **Survey weights.** The ESS does not sample everyone with the exact same chance; hence, we use its analysis weight (`anweight`) as case weight in the elastic net and the decision tree models to correct for country size and representativeness. Notably, the engine for KNN (`kknn`) does not support the use of weights, so it runs unweighted, which we note as a limitation.
 
-**Tuning & metrics.** Each model's settings are chosen based on the mean ROC AUC over the three folds. Here, AUC is used over accuracy, as accuracy might lead to misleading results when facing a rare outcome. A model that predicts "nobody leaves" would automatically have about 91% accuracy.
-Grids used:
+**Tuning & metrics.** Each model's settings are chosen based on the mean ROC AUC over the three folds. Here, AUC is used over accuracy, as accuracy might lead to misleading results when facing a rare outcome. A model that predicts "nobody leaves" would automatically have about 91% accuracy. Grids used:
 
-- elastic net: 5x5 = 25 combinations
+-   elastic net: 5x5 = 25 combinations
 
-- KNN: 10-500 neighbors
+-   KNN: 10-500 neighbors
 
-- decision tree: 3x3x3 = 27 combinations
+-   decision tree: 3x3x3 = 27 combinations
 
-For the policy view, we also share precision and recall at the cutoff. The best-fitting elastic net penalty was 1e-10 (smallest in the grid at almost zero), so the final model is almost a plain logistic regression. A likely reason is that with around 19,000 and only about 50 predictors the risk of overfitting is small. 
+For the policy view, we also share precision and recall at the cutoff. The best-fitting elastic net penalty was 1e-10 (smallest in the grid at almost zero), so the final model is almost a plain logistic regression. A likely reason is that with around 19,000 and only about 50 predictors the risk of overfitting is small.
 
-## Results
+## 5. Final Outputs and Takeaways
 
 ![](figures/model-comparison.png)
 
@@ -107,7 +111,7 @@ read_csv("results/threshold-table.csv") |>
 
 ```
 
-**Threshold.** Choosing a cutoff highlights a trade-off: a lower cutoff leads to a higher recall score and share of flagged individuals, but also lower precision. We use 0.15, which flags 18% and catches 55% of leavers in cross-validation. This is a policy decision: at 0.15, the number of flagged individuals remains manageable for schools and the administration (table 1). 
+**Threshold.** Choosing a cutoff highlights a trade-off: a lower cutoff leads to a higher recall score and share of flagged individuals, but also lower precision. We use 0.15, which flags 18% and catches 55% of leavers in cross-validation. This is a policy decision: at 0.15, the number of flagged individuals remains manageable for schools and the administration (table 1).
 
 ```{r}
 #| label: tbl-test
@@ -119,15 +123,15 @@ read_csv("results/test-results.csv") |>
 
 ```
 
-**Test round.** On round 11 (2023), which the model never saw during training, the AUC is 0.822 (vs. 0.767 in cross-validation). Notably, at the cutoff of 0.15, it flags 16.9% of young individuals and catches 58% of leavers (124/212). Flagged individuals are ~3.4 times more likely to be actual leavers compared to the average (table 2).
+**Test round.** On round 11 (2023), which the model never saw during training, the AUC is 0.822 (vs. 0.767 in cross-validation). Notably, at the cutoff of 0.15, it flags 16.9% of young individuals and catches 58% of leavers (124/212). Flagged individuals are \~3.4 times more likely to be actual leavers compared to the average (table 2).
 
 Interestingly, the test AUC is higher than the cross-validation AUC. This might be a result of the following:
 
-- the final model learned from all training rounds (rounds 5-10), more than just a any single fold 
+-   the final model learned from all training rounds (rounds 5-10), more than just a any single fold
 
-- round 10 fold was harder, since parents' education was missing for whole countries
+-   round 10 fold was harder, since parents' education was missing for whole countries
 
-- chance, due to only 212 leavers in the testing data.
+-   chance, due to only 212 leavers in the testing data.
 
 ![](figures/map-model-error.png)
 
@@ -137,12 +141,60 @@ Interestingly, the test AUC is higher than the cross-validation AUC. This might 
 
 **What drives the predictions.** Although not part of the primary question for this project, variable importance highlights interesting patterns. Parents' education is by far the strongest predictor (individuals with parents who have a degree have a lower risk of becoming a leaver). Other notable predictive patterns are mother's job "unknown" (mostly mother not working when at age 14) (= higher risk) and being female (=lower risk).
 
-However, these are only predictive patterns, and not causal effects. 
+However, these are only predictive patterns, and not causal effects.
 
-## Discussion And Limitations
+## 6. Final Discussion, Methodological Challenges, and Policy Implications
 
-*Grayson: text goes here.*
+### Interpreting Model Performance
 
-## References
+Our results suggest that machine learning can help identify early school leavers using a limited set of individual, family, and economic characteristics. Elastic net performed best among the three models, showing that a relatively simple and interpretable model can provide useful predictions.
 
-*Grayson: references go here.*
+The higher test AUC should not necessarily be interpreted as evidence that the model performs better on newer data. Differences in training sample sizes, missing information across survey rounds, and random variation may all have contributed.
+
+Beyond comparing model performance, we also explored whether a probability cutoff could help flag individuals who may benefit from educational support. We selected a threshold of 0.15 as a compromise between identifying more early leavers and keeping the number of flagged individuals manageable. On the test set, this threshold identified approximately 58% of early leavers while flagging 17% of individuals. However, only about 27% of those flagged were actual early leavers. This shows that the cutoff can identify a substantial share of early leavers, but also produces many false positives.
+
+### Methodological Challenges and Solutions
+
+Several challenges influenced our approach.
+
+**Defining early leaving.** The ESS does not directly provide the official EU early-leaver indicator. We constructed the outcome using educational attainment and participation in education during the previous seven days. This allowed us to apply a consistent definition across survey rounds, although it may mis-classify some individuals participating in apprenticeships.
+
+**Combining data sources.** We merged individual-level ESS data with Eurostat youth unemployment rates by country and year. This allowed us to include broader economic conditions alongside individual and family characteristics, although national unemployment rates cannot capture everyone's personal circumstances.
+
+**Missing information.** We handled missing categorical predictors by retaining them as an "unknown" category and used median imputation for missing numerical values. This allowed us to keep observations that would otherwise have been excluded. However, parental education information was unavailable for entire countries in round 10, which may have affected model performance.
+
+**Model validation.** We used time-ordered cross-validation and reserved round 11 as an independent test set. This approach avoids using later observations to predict earlier ones and provides a more realistic assessment of performance on new data.
+
+### Remaining Limitations
+
+Several limitations remain despite these methodological choices.
+
+First, our definition of early leaving differs slightly from the official EU indicator, particularly regarding apprenticeships. This may partly explain why the model underestimated early-leaving rates in Austria, Germany, and Hungary.
+
+Second, ESS coverage and sample sizes vary across countries and survey rounds. Some country-level estimates are based on relatively few observations, making comparisons less reliable.
+
+Third, the model includes limited country-specific information beyond youth unemployment. As a result, predictions tend toward the overall average and may not capture important differences in national education systems. (De Witte et al., 2013)
+
+Fourth, KNN was fitted without survey weights, unlike elastic net and the decision tree, which may affect the comparability of their performance.
+
+Finally, the available predictors exclude potentially important factors such as academic performance, school attendance, and access to educational support. Our findings also describe predictive relationships rather than causal effects.
+
+### Policy Implications and Future Research
+
+Our findings suggest that a probability cutoff could help identify individuals who may benefit from additional educational support. However, the low precision means that many flagged individuals are not early leavers. This approach may therefore be more suitable for low-cost, broadly available assistance, such as educational counseling, than for expensive or highly targeted interventions. Importantly, our model identifies individuals who are likely to already be early leavers, rather than predicting who will leave school in the future. Further research would be needed before using it as an early-warning system.
+
+Future research could incorporate additional school-level and country-level characteristics, improve the consistency of parental background information, and evaluate the models using later survey rounds.
+
+Overall, machine learning offers useful insights into early school leaving, but its practical value depends on reliable data, careful interpretation, and appropriate policy applications.
+
+## *References*
+
+Council of the European Union. (2021). *Council resolution on a strategic framework for European cooperation in education and training towards the European Education Area and beyond (2021–2030).* Official Journal of the European Union, C 66, 1–21. <https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32021G0226(01)>
+
+De Witte, K., Nicaise, I., Lavrijsen, J., Van Landeghem, G., Lamote, C., & Van Damme, J. (2013). *The impact of institutional context, education and labour market policies on early school leaving: A comparative analysis of EU countries.* European Journal of Education, 48(3), 331–345. <https://doi.org/10.1111/ejed.12034>
+
+European Social Survey European Research Infrastructure (ESS ERIC). (n.d.). European Social Survey Data Portal. <https://www.europeansocialsurvey.org/data-portal>
+
+Eurostat. (n.d.-a). *Early leavers from education and training by labour status (edat_lfse_14)* \[Data set\]. European Commission. <https://doi.org/10.2908/edat_lfse_14>
+
+Eurostat. (n.d.-b). *Unemployment rates by educational attainment level and NUTS 2 region (lfst_r_lfu3rt)* \[Data set\]. European Commission. <https://doi.org/10.2908/lfst_r_lfu3rt>
