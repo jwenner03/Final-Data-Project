@@ -1,0 +1,21 @@
+project:
+  type: website
+  output-dir: docs
+  render:
+    - index.qmd
+    - 01-data-prep.qmd
+    - 02-maps.qmd
+    - 03-models.qmd
+
+website:
+  title: "Early School Leaving in the EU"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Report
+      - href: 01-data-prep.qmd
+        text: Data Preparation
+      - href: 02-maps.qmd
+        text: Charts & Maps
+      - href: 03-models.qmd
+        text: Models

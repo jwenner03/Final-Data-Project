@@ -40,9 +40,6 @@ vignettes/*.pdf
 .Renviron
 .env
 
-# pkgdown site
-docs/
-
 # translation temp files
 po/*~
 
@@ -56,3 +53,6 @@ data/
 .DS_Store
 draft.qmd
 03-models_files/
+
+/.quarto/
+**/*.quarto_ipynb
